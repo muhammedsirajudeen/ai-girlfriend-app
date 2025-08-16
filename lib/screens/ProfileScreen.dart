@@ -15,6 +15,7 @@ class ProfileScreen extends StatefulWidget {
 class _ProfileScreenState extends State<ProfileScreen> {
   double credits = 0;
   String username = "";
+  bool paymentProcessing = false;
   final _RegistrationApis = RegistrationApis();
   bool isLoading = true;
 
@@ -25,17 +26,20 @@ class _ProfileScreenState extends State<ProfileScreen> {
   }
 
   Future<void> _loadUserData() async {
-    await Future.delayed(const Duration(seconds: 1)); // Playful delay
+    await Future.delayed(const Duration(seconds: 1));
     final user = await _RegistrationApis.verifyProfile();
     setState(() {
       credits = user?.creditBalance ?? 0;
       username = user?.username ?? "";
       isLoading = false;
+      paymentProcessing = user?.paymentProcessing ?? false;
     });
   }
 
   Future<void> _launchGooglePay(String amount) async {
     try {
+      setState(() => paymentProcessing = true);
+
       final gpayUrl =
           "upi://pay?pa=siraju786@axl&pn=$username&tn=AI+Girlfriend+Credits&am=$amount&cu=INR";
       final uri = Uri.parse(gpayUrl);
@@ -45,16 +49,18 @@ class _ProfileScreenState extends State<ProfileScreen> {
           uri,
           mode: LaunchMode.externalApplication,
         );
-
-        if (!launched) {
-          _redirectToPlayStore();
-        }
+        if (!launched) _redirectToPlayStore();
       } else {
         _showPaymentFallback(amount);
       }
+
+      await _RegistrationApis.paymentProcessing();
     } catch (e) {
       print('Error launching GPay: $e');
       _showPaymentFallback(amount);
+    } finally {
+      setState(() => paymentProcessing = false);
+      _loadUserData();
     }
   }
 
@@ -156,7 +162,6 @@ class _ProfileScreenState extends State<ProfileScreen> {
     );
   }
 
-  /// Navigate to Recharge Screen
   void _goToRecharge() {
     Navigator.push(
       context,
@@ -168,80 +173,121 @@ class _ProfileScreenState extends State<ProfileScreen> {
 
   @override
   Widget build(BuildContext context) {
-    return Scaffold(
-      backgroundColor: const Color(0xFF0A0A0A),
-      appBar: AppBar(
-        backgroundColor: Colors.transparent,
-        elevation: 0,
-        title: const Text(
-          "Profile",
-          style: TextStyle(color: Colors.white, fontWeight: FontWeight.bold),
-        ),
-        centerTitle: true,
-      ),
-      body: isLoading
-          ? Center(
-              child: Column(
-                mainAxisAlignment: MainAxisAlignment.center,
-                children: [
-                  const Text(
-                    "Fetching your sexy profile...",
-                    style: TextStyle(color: Colors.pinkAccent, fontSize: 18),
-                  ),
-                  const SizedBox(height: 20),
-                  CircularProgressIndicator(color: Colors.pinkAccent.shade200),
-                ],
+    return Stack(
+      children: [
+        Scaffold(
+          backgroundColor: const Color(0xFF0A0A0A),
+          appBar: AppBar(
+            backgroundColor: Colors.transparent,
+            elevation: 0,
+            title: const Text(
+              "Profile",
+              style: TextStyle(
+                color: Colors.white,
+                fontWeight: FontWeight.bold,
               ),
-            )
-          : Padding(
-              padding: const EdgeInsets.all(24.0),
-              child: Column(
-                children: [
-                  const SizedBox(height: 30),
-                  Text(
-                    username,
-                    style: const TextStyle(
-                      color: Colors.white,
-                      fontSize: 28,
-                      fontWeight: FontWeight.bold,
-                    ),
-                  ),
-                  const SizedBox(height: 12),
-                  Text(
-                    "$credits Credits 💕",
-                    style: TextStyle(
-                      color: Colors.pinkAccent.shade200,
-                      fontSize: 20,
-                      fontWeight: FontWeight.w500,
-                    ),
-                  ),
-                  const SizedBox(height: 40),
-                  Expanded(
-                    child: ListView(
-                      children: [
-                        // _buildProfileTile(Icons.person, "Edit Profile", () {}),
-                        _buildProfileTile(
-                          Icons.payment,
-                          "Recharge Credits",
-                          _goToRecharge,
+            ),
+            centerTitle: true,
+          ),
+          body: isLoading
+              ? Center(
+                  child: Column(
+                    mainAxisAlignment: MainAxisAlignment.center,
+                    children: [
+                      const Text(
+                        "Fetching your sexy profile...",
+                        style: TextStyle(
+                          color: Colors.pinkAccent,
+                          fontSize: 18,
                         ),
-                        // _buildProfileTile(Icons.settings, "Settings", () {}),
-                        // _buildProfileTile(Icons.help, "Help & Support", () {}),
-                        _buildProfileTile(Icons.logout, "Logout", () {
-                          TokenStorage.clearToken();
-                          Navigator.pushReplacement(
-                            context,
-                            MaterialPageRoute(
-                              builder: (context) => const LoginScreen(),
+                      ),
+                      const SizedBox(height: 20),
+                      CircularProgressIndicator(
+                        color: Colors.pinkAccent.shade200,
+                      ),
+                    ],
+                  ),
+                )
+              : Padding(
+                  padding: const EdgeInsets.all(24.0),
+                  child: Column(
+                    children: [
+                      const SizedBox(height: 30),
+                      Text(
+                        username,
+                        style: const TextStyle(
+                          color: Colors.white,
+                          fontSize: 28,
+                          fontWeight: FontWeight.bold,
+                        ),
+                      ),
+                      const SizedBox(height: 12),
+                      Text(
+                        "$credits Credits 💕",
+                        style: TextStyle(
+                          color: Colors.pinkAccent.shade200,
+                          fontSize: 20,
+                          fontWeight: FontWeight.w500,
+                        ),
+                      ),
+                      const SizedBox(height: 40),
+                      Expanded(
+                        child: ListView(
+                          children: [
+                            _buildProfileTile(
+                              Icons.payment,
+                              "Recharge Credits",
+                              _goToRecharge,
                             ),
-                          );
-                        }),
-                      ],
+                            _buildProfileTile(Icons.logout, "Logout", () {
+                              TokenStorage.clearToken();
+                              Navigator.pushReplacement(
+                                context,
+                                MaterialPageRoute(
+                                  builder: (context) => const LoginScreen(),
+                                ),
+                              );
+                            }),
+                          ],
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+        ),
+
+        // Non-blocking payment feedback at bottom
+        if (paymentProcessing)
+          Positioned(
+            bottom: 20,
+            left: 20,
+            right: 20,
+            child: Container(
+              padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
+              decoration: BoxDecoration(
+                color: Colors.black.withOpacity(0.7),
+                borderRadius: BorderRadius.circular(12),
+                border: Border.all(color: Colors.pinkAccent, width: 1),
+              ),
+              child: Row(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  const CircularProgressIndicator(
+                    color: Colors.pinkAccent,
+                    strokeWidth: 2,
+                  ),
+                  const SizedBox(width: 12),
+                  const Expanded(
+                    child: Text(
+                      "Payment is being processed...",
+                      style: TextStyle(color: Colors.white),
                     ),
                   ),
                 ],
               ),
             ),
+          ),
+      ],
     );
   }
 
@@ -272,9 +318,9 @@ class RechargeScreen extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final List<Map<String, dynamic>> packs = [
-      {"amount": 50, "credits": (50 / 0.25).toInt()}, // 200 messages
-      {"amount": 100, "credits": (100 / 0.25).toInt()}, // 400 messages
-      {"amount": 200, "credits": (200 / 0.25).toInt()}, // 800 messages
+      {"amount": 50, "credits": (50 / 0.25).toInt()},
+      {"amount": 100, "credits": (100 / 0.25).toInt()},
+      {"amount": 200, "credits": (200 / 0.25).toInt()},
     ];
 
     return Scaffold(

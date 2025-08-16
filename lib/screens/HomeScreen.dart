@@ -1,11 +1,10 @@
+import 'dart:io';
 import 'package:ai_girlfriend/api/AuthApi.dart';
 import 'package:ai_girlfriend/main.dart';
 import 'package:flutter/material.dart';
 import 'package:ai_girlfriend/components/CustomNavbar.dart';
 import 'package:ai_girlfriend/screens/ChatScreen.dart';
 import 'package:ai_girlfriend/screens/ProfileScreen.dart';
-
-// Declare a global RouteObserver
 
 class HomeScreen extends StatefulWidget {
   const HomeScreen({super.key});
@@ -17,30 +16,48 @@ class HomeScreen extends StatefulWidget {
 class _HomeScreenState extends State<HomeScreen> {
   int _currentIndex = 0;
 
-  // List of pages
-  final List<Widget> _pages = [
-    const HomePageWidget(), // This will be the current grid of characters
-    const ProfileScreen(), // Your Profile widget
-  ];
+  // Pages for bottom navigation
+  final List<Widget> _pages = [const HomePageWidget(), const ProfileScreen()];
+
+  // Intercept back button
+  Future<bool> _onWillPop() async {
+    return await showDialog(
+          context: context,
+          builder: (context) => AlertDialog(
+            title: const Text("Exit App"),
+            content: const Text("Are you sure you want to quit?"),
+            actions: [
+              TextButton(
+                onPressed: () => Navigator.of(context).pop(false),
+                child: const Text("No"),
+              ),
+              TextButton(onPressed: () => exit(0), child: const Text("Yes")),
+            ],
+          ),
+        ) ??
+        false;
+  }
 
   @override
   Widget build(BuildContext context) {
-    return Scaffold(
-      backgroundColor: const Color(0xFF0A0A0A),
-      body: _pages[_currentIndex], // Display selected page
-      bottomNavigationBar: CustomBottomNavBar(
-        currentIndex: _currentIndex,
-        onItemSelected: (index) {
-          setState(() {
-            _currentIndex = index;
-          });
-        },
+    return WillPopScope(
+      onWillPop: _onWillPop,
+      child: Scaffold(
+        backgroundColor: const Color(0xFF0A0A0A),
+        body: _pages[_currentIndex],
+        bottomNavigationBar: CustomBottomNavBar(
+          currentIndex: _currentIndex,
+          onItemSelected: (index) {
+            setState(() {
+              _currentIndex = index;
+            });
+          },
+        ),
       ),
     );
   }
 }
 
-// Enhanced Home page with RouteAware for refreshing credits
 class HomePageWidget extends StatefulWidget {
   const HomePageWidget({super.key});
 
@@ -54,6 +71,7 @@ class _HomePageWidgetState extends State<HomePageWidget>
   late AnimationController _shimmerController;
   late Animation<double> _pulseAnimation;
   late Animation<double> _shimmerAnimation;
+
   double _credits = 0;
   final _RegistrationApis = RegistrationApis();
 
@@ -67,7 +85,7 @@ class _HomePageWidgetState extends State<HomePageWidget>
   @override
   void initState() {
     super.initState();
-    fetchCredits(); // fetch initially
+    fetchCredits();
 
     _pulseController = AnimationController(
       duration: const Duration(seconds: 2),
@@ -91,7 +109,6 @@ class _HomePageWidgetState extends State<HomePageWidget>
   @override
   void didChangeDependencies() {
     super.didChangeDependencies();
-    // Subscribe this widget to route changes
     routeObserver.subscribe(this, ModalRoute.of(context)! as PageRoute);
   }
 
@@ -103,10 +120,9 @@ class _HomePageWidgetState extends State<HomePageWidget>
     super.dispose();
   }
 
-  // Called when coming back to this page
   @override
   void didPopNext() {
-    fetchCredits(); // Refetch credits whenever we return from another page
+    fetchCredits();
   }
 
   @override
@@ -158,8 +174,6 @@ class _HomePageWidgetState extends State<HomePageWidget>
                   );
                 },
               ),
-              const SizedBox(height: 10),
-
               const SizedBox(height: 30),
               Expanded(
                 child: GridView.count(
@@ -208,7 +222,7 @@ class _HomePageWidgetState extends State<HomePageWidget>
                 ),
               ),
               const SizedBox(height: 20),
-              // Credits display
+              // Credits
               Container(
                 padding: const EdgeInsets.symmetric(
                   horizontal: 20,
@@ -285,22 +299,6 @@ class _HomePageWidgetState extends State<HomePageWidget>
                         child: child,
                       );
                     },
-              ),
-            );
-
-            ScaffoldMessenger.of(context).showSnackBar(
-              SnackBar(
-                content: Row(
-                  children: [
-                    Text("Starting intimate chat with $name "),
-                    Text(emoji, style: const TextStyle(fontSize: 18)),
-                  ],
-                ),
-                backgroundColor: Colors.pink.withOpacity(0.8),
-                behavior: SnackBarBehavior.floating,
-                shape: RoundedRectangleBorder(
-                  borderRadius: BorderRadius.circular(10),
-                ),
               ),
             );
           },

@@ -68,6 +68,7 @@ class ChatApi {
         print('Dio error message: ${e.message}');
         if (e.response != null) {
           print('Response status: ${e.response?.statusCode}');
+          onMessage("Credit");
           print('Response data: ${e.response?.data}');
         }
       }

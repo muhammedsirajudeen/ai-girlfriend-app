@@ -38,11 +38,7 @@ class _RegisterScreenState extends State<RegisterScreen> {
         Navigator.pop(context); // Back to login
       } else if (status == 409) {
         ScaffoldMessenger.of(context).showSnackBar(
-          const SnackBar(
-            content: Text(
-              "❌ രജിസ്ട്രേഷൻ പരാജയപ്പെട്ടു! Someone has this username",
-            ),
-          ),
+          const SnackBar(content: Text("❌Someone has this username")),
         );
       } else {
         ScaffoldMessenger.of(context).showSnackBar(

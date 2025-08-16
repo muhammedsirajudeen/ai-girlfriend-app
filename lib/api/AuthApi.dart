@@ -10,6 +10,7 @@ class User {
   final double creditBalance;
   final DateTime createdAt;
   final DateTime updatedAt;
+  final bool paymentProcessing;
   final int v;
 
   User({
@@ -20,6 +21,7 @@ class User {
     required this.createdAt,
     required this.updatedAt,
     required this.v,
+    required this.paymentProcessing,
   });
 
   factory User.fromJson(Map<String, dynamic> json) {
@@ -31,6 +33,7 @@ class User {
       createdAt: DateTime.parse(json['createdAt'] as String),
       updatedAt: DateTime.parse(json['updatedAt'] as String),
       v: json['__v'] as int,
+      paymentProcessing: json['paymentProcessing'] as bool,
     );
   }
 
@@ -123,6 +126,39 @@ class RegistrationApis {
         final userMap = response.data['user'] as Map<String, dynamic>;
         final user = User.fromJson(userMap);
         return user;
+      } else {
+        print("⚠️ Verification failed: ${response.statusMessage}");
+        return null;
+      }
+    } catch (e) {
+      print("❌ Error verifying profile: $e");
+      return null;
+    }
+  }
+
+  Future<void> paymentProcessing() async {
+    try {
+      // Get token from storage
+      final token = await TokenStorage.getToken();
+      if (token == null) {
+        print("⚠️ No token found. User might not be logged in.");
+        return null;
+      }
+
+      final response = await ApiClient.dio.put(
+        '/auth/payment', // your verify endpoint
+        options: Options(
+          headers: {
+            'Content-Type': 'application/json',
+            'Authorization': 'Bearer $token',
+          },
+        ),
+      );
+
+      if (response.statusCode == 200) {
+        print("✅ Profile verified: ${response.data}");
+
+        // Use response.data directly
       } else {
         print("⚠️ Verification failed: ${response.statusMessage}");
         return null;

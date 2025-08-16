@@ -1,5 +1,6 @@
 import 'package:ai_girlfriend/api/ChatApi.dart';
-import 'package:ai_girlfriend/services/ApiClient.dart';
+import 'package:ai_girlfriend/screens/HomeScreen.dart';
+import 'package:ai_girlfriend/screens/ProfileScreen.dart';
 import 'package:ai_girlfriend/services/StorageService.dart';
 import 'package:flutter/material.dart';
 import 'dart:math' as math;
@@ -8,7 +9,7 @@ class ChatScreen extends StatefulWidget {
   final String characterName;
   final String imageAsset;
 
-  ChatScreen({
+  const ChatScreen({
     super.key,
     required this.characterName,
     required this.imageAsset,
@@ -22,11 +23,14 @@ class _ChatScreenState extends State<ChatScreen> with TickerProviderStateMixin {
   final List<Map<String, String>> messages = [];
   final TextEditingController _controller = TextEditingController();
   final ScrollController _scrollController = ScrollController();
+  final FocusNode _focusNode = FocusNode();
   final ChatApi _chatApi = ChatApi();
+
   bool _isLoading = false;
   String _currentAiResponse = "";
+  bool _shouldAutoScroll = true;
 
-  // Animation controllers
+  // Animations
   AnimationController? _pulseController;
   AnimationController? _typingController;
   AnimationController? _glowController;
@@ -38,6 +42,7 @@ class _ChatScreenState extends State<ChatScreen> with TickerProviderStateMixin {
   void initState() {
     super.initState();
     _initializeAnimations();
+    _setupScrollListener();
   }
 
   void _initializeAnimations() {
@@ -70,8 +75,17 @@ class _ChatScreenState extends State<ChatScreen> with TickerProviderStateMixin {
       );
     } catch (e) {
       print('Animation initialization error: $e');
-      // Continue without animations if initialization fails
     }
+  }
+
+  void _setupScrollListener() {
+    _scrollController.addListener(() {
+      if (_scrollController.hasClients) {
+        final maxScroll = _scrollController.position.maxScrollExtent;
+        final currentScroll = _scrollController.position.pixels;
+        _shouldAutoScroll = (maxScroll - currentScroll) < 100;
+      }
+    });
   }
 
   @override
@@ -81,26 +95,87 @@ class _ChatScreenState extends State<ChatScreen> with TickerProviderStateMixin {
     _glowController?.dispose();
     _scrollController.dispose();
     _controller.dispose();
+    _focusNode.dispose();
     super.dispose();
   }
 
-  void _onMessage(String message) {
-    setState(() {
-      if (messages.isNotEmpty && messages.last["sender"] == "ai") {
-        _currentAiResponse += message;
-        messages.last["text"] = _currentAiResponse;
-      }
-    });
+  void _scrollToBottom({bool force = false}) {
+    if (!_scrollController.hasClients) return;
 
-    WidgetsBinding.instance.addPostFrameCallback((_) {
-      if (_scrollController.hasClients) {
-        _scrollController.animateTo(
-          _scrollController.position.maxScrollExtent,
-          duration: const Duration(milliseconds: 300),
-          curve: Curves.easeOut,
-        );
-      }
-    });
+    if (_shouldAutoScroll || force) {
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (_scrollController.hasClients) {
+          _scrollController.animateTo(
+            _scrollController.position.maxScrollExtent,
+            duration: const Duration(milliseconds: 300),
+            curve: Curves.easeOut,
+          );
+        }
+      });
+    }
+  }
+
+  void _showCreditPopup() {
+    showDialog(
+      context: context,
+      builder: (context) => AlertDialog(
+        backgroundColor: const Color(0xFF1A0A1A),
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(20)),
+        title: const Text(
+          "Credits Exhausted 💔",
+          style: TextStyle(
+            color: Colors.pinkAccent,
+            fontWeight: FontWeight.bold,
+          ),
+        ),
+        content: const Text(
+          "Your credits have been exhausted. Please recharge to continue chatting!",
+          style: TextStyle(color: Colors.white70),
+        ),
+        actions: [
+          TextButton(
+            onPressed: () {
+              Navigator.pop(context); // Close the dialog first
+              Navigator.pushReplacement(
+                context,
+                MaterialPageRoute(builder: (_) => const HomeScreen()),
+              );
+            },
+            child: const Text("Later", style: TextStyle(color: Colors.grey)),
+          ),
+          ElevatedButton(
+            style: ElevatedButton.styleFrom(
+              backgroundColor: Colors.pinkAccent,
+              shape: RoundedRectangleBorder(
+                borderRadius: BorderRadius.circular(12),
+              ),
+            ),
+            onPressed: () {
+              Navigator.pop(context); // Close the dialog first
+              Navigator.pushReplacement(
+                context,
+                MaterialPageRoute(builder: (_) => const ProfileScreen()),
+              );
+            },
+            child: const Text("Recharge"),
+          ),
+        ],
+      ),
+    );
+  }
+
+  void _onMessage(String message) {
+    if (message == 'Credit') {
+      _showCreditPopup();
+      return;
+    } else if (messages.isNotEmpty && messages.last["sender"] == "ai") {
+      _currentAiResponse += message;
+      setState(() {
+        messages.last["text"] = _currentAiResponse;
+      });
+      _focusNode.requestFocus();
+      _scrollToBottom();
+    }
   }
 
   void _sendMessage() async {
@@ -133,42 +208,50 @@ class _ChatScreenState extends State<ChatScreen> with TickerProviderStateMixin {
       _currentAiResponse = "";
     });
 
+    _shouldAutoScroll = true;
+    _scrollToBottom(force: true);
+    _focusNode.requestFocus(); // Keep keyboard open
+
     try {
       await _chatApi.streamChat(userMessage, token, _onMessage);
     } catch (e) {
       print("Error in _sendMessage: $e");
-      setState(() {
-        if (messages.isNotEmpty && messages.last["sender"] == "ai") {
+      if (messages.isNotEmpty && messages.last["sender"] == "ai") {
+        setState(() {
           messages.last["text"] =
               "Sorry darling, something went wrong. Please try again. 💔";
-        }
-      });
+        });
+      }
     } finally {
-      setState(() {
-        _isLoading = false;
-      });
+      setState(() => _isLoading = false);
+      _scrollToBottom(force: true);
+      _focusNode.requestFocus(); // Keep keyboard open
     }
   }
 
   @override
   Widget build(BuildContext context) {
-    return Scaffold(
-      backgroundColor: const Color(0xFF0A0A0A),
-      body: Container(
-        decoration: const BoxDecoration(
-          gradient: RadialGradient(
-            center: Alignment.topCenter,
-            radius: 2.0,
-            colors: [Color(0xFF1A0A1A), Color(0xFF0F0A0F), Color(0xFF0A0A0A)],
+    return GestureDetector(
+      onTap: () => FocusScope.of(context).unfocus(),
+      child: Scaffold(
+        backgroundColor: const Color(0xFF0A0A0A),
+        resizeToAvoidBottomInset: true,
+        body: Container(
+          decoration: const BoxDecoration(
+            gradient: RadialGradient(
+              center: Alignment.topCenter,
+              radius: 2.0,
+              colors: [Color(0xFF1A0A1A), Color(0xFF0F0A0F), Color(0xFF0A0A0A)],
+            ),
           ),
-        ),
-        child: SafeArea(
-          child: Column(
-            children: [
-              _buildEnhancedAppBar(),
-              Expanded(child: _buildChatMessages()),
-              _buildEnhancedInputField(),
-            ],
+          child: SafeArea(
+            child: Column(
+              children: [
+                _buildEnhancedAppBar(),
+                Expanded(child: _buildChatMessages()),
+                _buildEnhancedInputField(),
+              ],
+            ),
           ),
         ),
       ),
@@ -195,7 +278,6 @@ class _ChatScreenState extends State<ChatScreen> with TickerProviderStateMixin {
       ),
       child: Row(
         children: [
-          // Back button
           Material(
             color: Colors.transparent,
             child: InkWell(
@@ -215,10 +297,7 @@ class _ChatScreenState extends State<ChatScreen> with TickerProviderStateMixin {
               ),
             ),
           ),
-
           const SizedBox(width: 12),
-
-          // Profile image
           Container(
             decoration: BoxDecoration(
               shape: BoxShape.circle,
@@ -239,10 +318,7 @@ class _ChatScreenState extends State<ChatScreen> with TickerProviderStateMixin {
               ),
             ),
           ),
-
           const SizedBox(width: 12),
-
-          // Character info
           Expanded(
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
@@ -282,15 +358,11 @@ class _ChatScreenState extends State<ChatScreen> with TickerProviderStateMixin {
               ],
             ),
           ),
-
-          // Menu button
           Material(
             color: Colors.transparent,
             child: InkWell(
               borderRadius: BorderRadius.circular(20),
-              onTap: () {
-                // Add menu functionality here
-              },
+              onTap: () {},
               child: Container(
                 padding: const EdgeInsets.all(8),
                 decoration: BoxDecoration(
@@ -311,86 +383,117 @@ class _ChatScreenState extends State<ChatScreen> with TickerProviderStateMixin {
   }
 
   Widget _buildChatMessages() {
-    return ListView.builder(
-      controller: _scrollController,
-      padding: const EdgeInsets.all(16),
-      itemCount: messages.length,
-      itemBuilder: (context, index) {
-        final msg = messages[index];
-        final isUser = msg["sender"] == "user";
-        final text = msg["text"] ?? "";
+    return Column(
+      children: [
+        Expanded(
+          child: ListView.builder(
+            controller: _scrollController,
+            padding: const EdgeInsets.all(16),
+            itemCount: messages.length,
+            itemBuilder: (context, index) {
+              final msg = messages[index];
+              final isUser = msg["sender"] == "user";
+              final text = msg["text"] ?? "";
 
-        return Align(
-          alignment: isUser ? Alignment.centerRight : Alignment.centerLeft,
-          child: Container(
-            margin: const EdgeInsets.symmetric(vertical: 4),
-            constraints: BoxConstraints(
-              maxWidth: MediaQuery.of(context).size.width * 0.75,
-            ),
-            child: Container(
-              padding: const EdgeInsets.symmetric(vertical: 12, horizontal: 16),
-              decoration: BoxDecoration(
-                gradient: isUser
-                    ? const LinearGradient(
-                        colors: [Color(0xFFE91E63), Color(0xFFAD1457)],
-                        begin: Alignment.topLeft,
-                        end: Alignment.bottomRight,
-                      )
-                    : const LinearGradient(
-                        colors: [Color(0xFF4A148C), Color(0xFF7B1FA2)],
-                        begin: Alignment.topLeft,
-                        end: Alignment.bottomRight,
-                      ),
-                borderRadius: BorderRadius.only(
-                  topLeft: const Radius.circular(20),
-                  topRight: const Radius.circular(20),
-                  bottomLeft: Radius.circular(isUser ? 20 : 4),
-                  bottomRight: Radius.circular(isUser ? 4 : 20),
-                ),
-                boxShadow: [
-                  BoxShadow(
-                    color: isUser
-                        ? Colors.pink.withOpacity(0.2)
-                        : Colors.purple.withOpacity(0.2),
-                    offset: const Offset(0, 2),
-                    blurRadius: 8,
+              return Align(
+                alignment: isUser
+                    ? Alignment.centerRight
+                    : Alignment.centerLeft,
+                child: Container(
+                  margin: const EdgeInsets.symmetric(vertical: 4),
+                  constraints: BoxConstraints(
+                    maxWidth: MediaQuery.of(context).size.width * 0.75,
                   ),
-                ],
-              ),
-              child: text.isEmpty && !isUser
-                  ? _buildTypingIndicator()
-                  : Text(
-                      text,
-                      style: const TextStyle(
-                        color: Colors.white,
-                        fontSize: 15,
-                        height: 1.3,
-                      ),
+                  padding: const EdgeInsets.symmetric(
+                    vertical: 12,
+                    horizontal: 16,
+                  ),
+                  decoration: BoxDecoration(
+                    gradient: isUser
+                        ? const LinearGradient(
+                            colors: [Color(0xFFE91E63), Color(0xFFAD1457)],
+                            begin: Alignment.topLeft,
+                            end: Alignment.bottomRight,
+                          )
+                        : const LinearGradient(
+                            colors: [Color(0xFF4A148C), Color(0xFF7B1FA2)],
+                            begin: Alignment.topLeft,
+                            end: Alignment.bottomRight,
+                          ),
+                    borderRadius: BorderRadius.only(
+                      topLeft: const Radius.circular(20),
+                      topRight: const Radius.circular(20),
+                      bottomLeft: Radius.circular(isUser ? 20 : 4),
+                      bottomRight: Radius.circular(isUser ? 4 : 20),
                     ),
+                    boxShadow: [
+                      BoxShadow(
+                        color: isUser
+                            ? Colors.pink.withOpacity(0.2)
+                            : Colors.purple.withOpacity(0.2),
+                        offset: const Offset(0, 2),
+                        blurRadius: 8,
+                      ),
+                    ],
+                  ),
+                  child: text.isEmpty && !isUser
+                      ? _buildTypingIndicator()
+                      : Text(
+                          text,
+                          style: const TextStyle(
+                            color: Colors.white,
+                            fontSize: 15,
+                            height: 1.3,
+                          ),
+                        ),
+                ),
+              );
+            },
+          ),
+        ),
+        if (!_shouldAutoScroll && messages.isNotEmpty)
+          Container(
+            padding: const EdgeInsets.only(bottom: 8),
+            child: FloatingActionButton.small(
+              onPressed: () {
+                _shouldAutoScroll = true;
+                _scrollToBottom(force: true);
+              },
+              backgroundColor: Colors.pink.withOpacity(0.8),
+              child: const Icon(Icons.keyboard_arrow_down, color: Colors.white),
             ),
           ),
-        );
-      },
+      ],
     );
   }
 
   Widget _buildTypingIndicator() {
-    return SizedBox(
-      height: 20,
-      child: Row(
-        mainAxisSize: MainAxisSize.min,
-        children: List.generate(3, (index) {
-          return Container(
-            width: 6,
-            height: 6,
-            margin: EdgeInsets.only(right: index < 2 ? 4 : 0),
-            decoration: const BoxDecoration(
-              shape: BoxShape.circle,
-              color: Colors.white70,
-            ),
-          );
-        }),
-      ),
+    return AnimatedBuilder(
+      animation: _typingAnimation ?? const AlwaysStoppedAnimation(0),
+      builder: (context, child) {
+        return SizedBox(
+          height: 20,
+          child: Row(
+            mainAxisSize: MainAxisSize.min,
+            children: List.generate(3, (index) {
+              final delay = index * 0.3;
+              final animationValue = _typingAnimation?.value ?? 0;
+              final opacity = ((animationValue + delay) % 1.0) > 0.5
+                  ? 1.0
+                  : 0.3;
+              return Container(
+                width: 6,
+                height: 6,
+                margin: EdgeInsets.only(right: index < 2 ? 4 : 0),
+                decoration: BoxDecoration(
+                  shape: BoxShape.circle,
+                  color: Colors.white70.withOpacity(opacity),
+                ),
+              );
+            }),
+          ),
+        );
+      },
     );
   }
 
@@ -430,10 +533,17 @@ class _ChatScreenState extends State<ChatScreen> with TickerProviderStateMixin {
               ),
               child: TextField(
                 controller: _controller,
-                enabled: !_isLoading,
+                focusNode: _focusNode,
+                enabled: true,
                 maxLines: null,
                 textInputAction: TextInputAction.send,
                 onSubmitted: (_) => _sendMessage(),
+                onTap: () {
+                  Future.delayed(const Duration(milliseconds: 300), () {
+                    _shouldAutoScroll = true;
+                    _scrollToBottom(force: true);
+                  });
+                },
                 style: const TextStyle(color: Colors.white, fontSize: 15),
                 decoration: InputDecoration(
                   hintText: _isLoading
@@ -455,32 +565,25 @@ class _ChatScreenState extends State<ChatScreen> with TickerProviderStateMixin {
               ),
             ),
           ),
-
           const SizedBox(width: 8),
-
-          // Send button
           Material(
             color: Colors.transparent,
             child: InkWell(
               borderRadius: BorderRadius.circular(25),
-              onTap: _isLoading ? null : _sendMessage,
+              onTap: _sendMessage,
               child: Container(
                 width: 50,
                 height: 50,
                 decoration: BoxDecoration(
                   shape: BoxShape.circle,
                   gradient: LinearGradient(
-                    colors: _isLoading
-                        ? [Colors.grey.shade600, Colors.grey.shade700]
-                        : [const Color(0xFFE91E63), const Color(0xFFAD1457)],
+                    colors: [const Color(0xFFE91E63), const Color(0xFFAD1457)],
                     begin: Alignment.topLeft,
                     end: Alignment.bottomRight,
                   ),
                   boxShadow: [
                     BoxShadow(
-                      color: _isLoading
-                          ? Colors.grey.withOpacity(0.3)
-                          : Colors.pink.withOpacity(0.4),
+                      color: Colors.pink.withOpacity(0.4),
                       offset: const Offset(0, 2),
                       blurRadius: 8,
                     ),
