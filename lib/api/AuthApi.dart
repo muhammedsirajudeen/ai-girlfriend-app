@@ -1,0 +1,135 @@
+import 'dart:convert';
+import 'package:ai_girlfriend/services/ApiClient.dart';
+import 'package:ai_girlfriend/services/StorageService.dart';
+import 'package:dio/dio.dart';
+
+class User {
+  final String id;
+  final String username;
+  final String password;
+  final double creditBalance;
+  final DateTime createdAt;
+  final DateTime updatedAt;
+  final int v;
+
+  User({
+    required this.id,
+    required this.username,
+    required this.password,
+    required this.creditBalance,
+    required this.createdAt,
+    required this.updatedAt,
+    required this.v,
+  });
+
+  factory User.fromJson(Map<String, dynamic> json) {
+    return User(
+      id: json['_id'] as String,
+      username: json['username'] as String,
+      password: json['password'] as String,
+      creditBalance: (json['creditBalance'] as num).toDouble(),
+      createdAt: DateTime.parse(json['createdAt'] as String),
+      updatedAt: DateTime.parse(json['updatedAt'] as String),
+      v: json['__v'] as int,
+    );
+  }
+
+  Map<String, dynamic> toJson() {
+    return {
+      '_id': id,
+      'username': username,
+      'password': password,
+      'creditBalance': creditBalance,
+      'createdAt': createdAt.toIso8601String(),
+      'updatedAt': updatedAt.toIso8601String(),
+      '__v': v,
+    };
+  }
+}
+
+class RegistrationApis {
+  Future<int> loginUser(String username, String password) async {
+    try {
+      final data = json.encode({"username": username, "password": password});
+
+      final response = await ApiClient.dio.post(
+        '/auth/login',
+        data: data,
+        options: Options(headers: {'Content-Type': 'application/json'}),
+      );
+
+      if (response.statusCode == 200) {
+        print("✅ Login Success: ${json.encode(response.data)}");
+        final token = response.data['token'];
+        TokenStorage.saveToken(token);
+        print("the token is $token");
+      } else {
+        print("⚠️ Login Failed: ${response.statusMessage}");
+      }
+      return response.statusCode ?? 500;
+    } catch (e) {
+      print("❌ Error during login: $e");
+      return (e as DioException).response?.statusCode ?? 500;
+    }
+  }
+
+  Future<int> registerUser(String username, String password) async {
+    try {
+      final data = json.encode({"username": username, "password": password});
+
+      final response = await ApiClient.dio.post(
+        '/auth/register',
+        data: data,
+        options: Options(headers: {'Content-Type': 'application/json'}),
+      );
+
+      if (response.statusCode == 201) {
+        print("✅ Login Success: ${json.encode(response.data)}");
+      } else {
+        print("⚠️ Login Failed: ${response.statusMessage}");
+      }
+      return response.statusCode ?? 500;
+    } catch (e) {
+      final DioException _dioError = e as DioException;
+      print("❌ Error during login: ");
+      return _dioError.response?.statusCode ?? 500;
+    }
+  }
+
+  /// Verifies the currently logged-in user's profile
+  Future<User?> verifyProfile() async {
+    try {
+      // Get token from storage
+      final token = await TokenStorage.getToken();
+      if (token == null) {
+        print("⚠️ No token found. User might not be logged in.");
+        return null;
+      }
+
+      final response = await ApiClient.dio.get(
+        '/auth/verify', // your verify endpoint
+        options: Options(
+          headers: {
+            'Content-Type': 'application/json',
+            'Authorization': 'Bearer $token',
+          },
+        ),
+      );
+
+      if (response.statusCode == 200) {
+        print("✅ Profile verified: ${response.data}");
+
+        // Use response.data directly
+        final userMap = response.data['user'] as Map<String, dynamic>;
+        final user = User.fromJson(userMap);
+        return user;
+      } else {
+        print("⚠️ Verification failed: ${response.statusMessage}");
+        return null;
+      }
+    } catch (e) {
+      print("❌ Error verifying profile: $e");
+      return null;
+    }
+  }
+}
