@@ -99,6 +99,49 @@ class _ChatScreenState extends State<ChatScreen> with TickerProviderStateMixin {
     super.dispose();
   }
 
+  Future<bool> _onWillPop() async {
+    return await showDialog(
+          context: context,
+          builder: (context) => AlertDialog(
+            backgroundColor: const Color(0xFF1A0A1A),
+            shape: RoundedRectangleBorder(
+              borderRadius: BorderRadius.circular(20),
+            ),
+            title: const Text(
+              "Exit Chat?",
+              style: TextStyle(
+                color: Colors.pinkAccent,
+                fontWeight: FontWeight.bold,
+              ),
+            ),
+            content: const Text(
+              "If you go back, your chat history will be lost. Are you sure you want to leave?",
+              style: TextStyle(color: Colors.white70),
+            ),
+            actions: [
+              TextButton(
+                onPressed: () => Navigator.of(context).pop(false),
+                child: const Text(
+                  "Cancel",
+                  style: TextStyle(color: Colors.grey),
+                ),
+              ),
+              ElevatedButton(
+                style: ElevatedButton.styleFrom(
+                  backgroundColor: Colors.white,
+                  shape: RoundedRectangleBorder(
+                    borderRadius: BorderRadius.circular(12),
+                  ),
+                ),
+                onPressed: () => Navigator.of(context).pop(true),
+                child: const Text("Exit"),
+              ),
+            ],
+          ),
+        ) ??
+        false;
+  }
+
   void _scrollToBottom({bool force = false}) {
     if (!_scrollController.hasClients) return;
 
@@ -145,7 +188,7 @@ class _ChatScreenState extends State<ChatScreen> with TickerProviderStateMixin {
           ),
           ElevatedButton(
             style: ElevatedButton.styleFrom(
-              backgroundColor: Colors.pinkAccent,
+              backgroundColor: Colors.white,
               shape: RoundedRectangleBorder(
                 borderRadius: BorderRadius.circular(12),
               ),
@@ -231,26 +274,33 @@ class _ChatScreenState extends State<ChatScreen> with TickerProviderStateMixin {
 
   @override
   Widget build(BuildContext context) {
-    return GestureDetector(
-      onTap: () => FocusScope.of(context).unfocus(),
-      child: Scaffold(
-        backgroundColor: const Color(0xFF0A0A0A),
-        resizeToAvoidBottomInset: true,
-        body: Container(
-          decoration: const BoxDecoration(
-            gradient: RadialGradient(
-              center: Alignment.topCenter,
-              radius: 2.0,
-              colors: [Color(0xFF1A0A1A), Color(0xFF0F0A0F), Color(0xFF0A0A0A)],
+    return WillPopScope(
+      onWillPop: _onWillPop,
+      child: GestureDetector(
+        onTap: () => FocusScope.of(context).unfocus(),
+        child: Scaffold(
+          backgroundColor: const Color(0xFF0A0A0A),
+          resizeToAvoidBottomInset: true,
+          body: Container(
+            decoration: const BoxDecoration(
+              gradient: RadialGradient(
+                center: Alignment.topCenter,
+                radius: 2.0,
+                colors: [
+                  Color(0xFF1A0A1A),
+                  Color(0xFF0F0A0F),
+                  Color(0xFF0A0A0A),
+                ],
+              ),
             ),
-          ),
-          child: SafeArea(
-            child: Column(
-              children: [
-                _buildEnhancedAppBar(),
-                Expanded(child: _buildChatMessages()),
-                _buildEnhancedInputField(),
-              ],
+            child: SafeArea(
+              child: Column(
+                children: [
+                  _buildEnhancedAppBar(),
+                  Expanded(child: _buildChatMessages()),
+                  _buildEnhancedInputField(),
+                ],
+              ),
             ),
           ),
         ),
@@ -282,7 +332,12 @@ class _ChatScreenState extends State<ChatScreen> with TickerProviderStateMixin {
             color: Colors.transparent,
             child: InkWell(
               borderRadius: BorderRadius.circular(20),
-              onTap: () => Navigator.pop(context),
+              onTap: () async {
+                final shouldExit = await _onWillPop();
+                if (shouldExit && mounted) {
+                  Navigator.pop(context);
+                }
+              },
               child: Container(
                 padding: const EdgeInsets.all(8),
                 decoration: BoxDecoration(
@@ -576,8 +631,8 @@ class _ChatScreenState extends State<ChatScreen> with TickerProviderStateMixin {
                 height: 50,
                 decoration: BoxDecoration(
                   shape: BoxShape.circle,
-                  gradient: LinearGradient(
-                    colors: [const Color(0xFFE91E63), const Color(0xFFAD1457)],
+                  gradient: const LinearGradient(
+                    colors: [Color(0xFFE91E63), Color(0xFFAD1457)],
                     begin: Alignment.topLeft,
                     end: Alignment.bottomRight,
                   ),
