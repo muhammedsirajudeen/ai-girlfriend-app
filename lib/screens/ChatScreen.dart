@@ -194,7 +194,10 @@ class _ChatScreenState extends State<ChatScreen> with TickerProviderStateMixin {
               ),
             ),
             onPressed: () {
-              Navigator.pop(context); // Close the dialog first
+              Navigator.of(
+                context,
+                rootNavigator: true,
+              ).pop(); // closes the dialog
               Navigator.pushReplacement(
                 context,
                 MaterialPageRoute(builder: (_) => const ProfileScreen()),
