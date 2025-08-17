@@ -94,7 +94,7 @@ class RegistrationApis {
       return response.statusCode ?? 500;
     } catch (e) {
       final DioException _dioError = e as DioException;
-      print("❌ Error during login: ");
+      print("❌ Error during register: $_dioError");
       return _dioError.response?.statusCode ?? 500;
     }
   }
