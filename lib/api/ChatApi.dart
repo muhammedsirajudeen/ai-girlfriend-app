@@ -8,7 +8,7 @@ class ChatApi {
   ChatApi() {
     dio = Dio(
       BaseOptions(
-        baseUrl: 'http://192.168.1.8:5000/v1/api',
+        baseUrl: 'http://192.168.1.8:3000/v1/api',
         headers: {'Content-Type': 'application/json'},
         connectTimeout: const Duration(seconds: 30),
         receiveTimeout: const Duration(seconds: 30),
