@@ -1,0 +1,34 @@
+import mongoose, { Schema, Document, Model } from "mongoose";
+
+export interface IMessage extends Document {
+    userId: mongoose.Types.ObjectId; // user who sent the message
+    from: string;                    // sender's name/username/email
+    text: string;                    // text content
+    createdAt: Date;
+}
+
+const MessageSchema: Schema<IMessage> = new Schema(
+    {
+        userId: {
+            type: Schema.Types.ObjectId,
+            ref: "User",
+            required: true,
+        },
+        from: {
+            type: String,
+            required: true,
+            trim: true,
+        },
+        text: {
+            type: String,
+            required: true,
+            trim: true,
+        },
+    },
+    { timestamps: { createdAt: true, updatedAt: false } } // only createdAt
+);
+
+const Message: Model<IMessage> =
+    mongoose.models.Message || mongoose.model<IMessage>("Message", MessageSchema);
+
+export default Message;
