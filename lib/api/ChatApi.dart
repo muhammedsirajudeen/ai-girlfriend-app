@@ -1,20 +1,21 @@
 import 'dart:convert';
 import 'dart:typed_data';
+import 'package:ai_girlfriend/services/ApiClient.dart';
 import 'package:dio/dio.dart';
 
 class ChatApi {
-  late final Dio dio;
+  // late final Dio dio;
 
-  ChatApi() {
-    dio = Dio(
-      BaseOptions(
-        baseUrl: 'http://192.168.1.8:3000/v1/api',
-        headers: {'Content-Type': 'application/json'},
-        connectTimeout: const Duration(seconds: 30),
-        receiveTimeout: const Duration(seconds: 30),
-      ),
-    );
-  }
+  // ChatApi() {
+  //   dio = Dio(
+  //     BaseOptions(
+  //       baseUrl: 'http://192.168.1.8:3000/v1/api',
+  //       headers: {'Content-Type': 'application/json'},
+  //       connectTimeout: const Duration(seconds: 30),
+  //       receiveTimeout: const Duration(seconds: 30),
+  //     ),
+  //   );
+  // }
 
   Future<void> streamChat(
     String chat,
@@ -22,7 +23,7 @@ class ChatApi {
     Function(String) onMessage,
   ) async {
     try {
-      final response = await dio.post<ResponseBody>(
+      final response = await ApiClient.dio.post<ResponseBody>(
         '/chat',
         options: Options(
           headers: {'Authorization': 'Bearer $token'},

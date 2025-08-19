@@ -131,3 +131,5 @@ app.*.map.json
 **/*.pid
 **/*.seed
 **/*.pid.lock
+
+**/*.key.properties

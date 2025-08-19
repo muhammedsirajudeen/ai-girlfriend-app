@@ -1,10 +1,12 @@
 import 'package:dio/dio.dart';
+import 'package:flutter_dotenv/flutter_dotenv.dart';
 
 class ApiClient {
   static final Dio _dio = Dio(
     BaseOptions(
       baseUrl:
-          "http://192.168.1.8:3000/v1/api", // change this to your backend URL
+          dotenv.env['BASE_URL'] ??
+          "http://localhost:3000/v1/api", // change this to your backend URL
       connectTimeout: const Duration(seconds: 10),
       receiveTimeout: const Duration(seconds: 10),
       headers: {"Content-Type": "application/json"},

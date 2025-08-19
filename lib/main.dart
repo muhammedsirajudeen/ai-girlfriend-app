@@ -1,7 +1,9 @@
 import 'package:ai_girlfriend/screens/LoginScreen.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter_dotenv/flutter_dotenv.dart';
 
-void main() {
+Future<void> main() async {
+  await dotenv.load(fileName: ".env"); // load .env file
   runApp(const MyApp());
 }
 
