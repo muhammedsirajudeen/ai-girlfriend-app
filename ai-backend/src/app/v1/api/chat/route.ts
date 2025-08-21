@@ -130,5 +130,15 @@ Keep responses short, crisp, warm, and friendly. Don't use the word "machane". K
     });
 }
 
+async function getChat(req: NextRequest) {
+    try {
+        return NextResponse.json({ message: "success" }, { status: 200 })
+    } catch (error) {
+        const controllerError = error as Error
+        console.log(`Error in [chat] get ${controllerError.message}`)
+        return NextResponse.json({ message: "Internal server error" }, { status: 500 })
+    }
+}
 // ✅ must be a named export
 export const POST = withLoggingAndErrorHandling(chatHandler);
+export const GET = withLoggingAndErrorHandling(getChat);

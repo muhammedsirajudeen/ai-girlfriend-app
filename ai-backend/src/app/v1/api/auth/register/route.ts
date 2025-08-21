@@ -3,6 +3,7 @@ import { NextRequest, NextResponse } from "next/server";
 import User from "@/models/User";            // mongoose model
 import { hashPassword } from "@/helper/bcrypt-helper";
 import { withLoggingAndErrorHandling } from "@/decorator/dbDecorator";
+import UserCharacter from "@/models/UserCharacter";
 
 async function registerHandler(req: NextRequest) {
   try {
@@ -27,8 +28,28 @@ async function registerHandler(req: NextRequest) {
     const hashedPassword = await hashPassword(password);
 
     // create user
-    await User.create({ username, password: hashedPassword });
-
+    const user = await User.create({ username, password: hashedPassword });
+    //create the characters here
+    const characters = [
+      {
+        characterName: "Maya",
+        characterPhoto: "https://res.cloudinary.com/dp0f5mdrj/image/upload/v1755788100/Maya_cfuays.png",
+        tags: ["Beautiful"]
+      },
+      {
+        characterName: "Keerthi",
+        characterPhoto: "https://res.cloudinary.com/dp0f5mdrj/image/upload/v1755788164/Keerthi_odkuyi.png",
+        tags: ["Soft", "Caring"]
+      },
+      {
+        characterName: "Anjali",
+        characterPhoto: "https://res.cloudinary.com/dp0f5mdrj/image/upload/v1755788210/Anjali_f4s4we.png",
+        tags: ["Bold", "Dominant"]
+      }
+    ]
+    for (const character of characters) {
+      await UserCharacter.create({ ...character, userid: user.id })
+    }
     // you can also create token here (jwt or similar)
     return NextResponse.json({ message: "User Registered successfully" }, { status: 201 });
   } catch (error) {
