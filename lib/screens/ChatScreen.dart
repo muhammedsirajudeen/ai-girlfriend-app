@@ -3,16 +3,17 @@ import 'package:ai_girlfriend/screens/HomeScreen.dart';
 import 'package:ai_girlfriend/screens/ProfileScreen.dart';
 import 'package:ai_girlfriend/services/StorageService.dart';
 import 'package:flutter/material.dart';
-import 'dart:math' as math;
 
 class ChatScreen extends StatefulWidget {
   final String characterName;
   final String imageAsset;
+  final String id;
 
   const ChatScreen({
     super.key,
     required this.characterName,
     required this.imageAsset,
+    required this.id,
   });
 
   @override
@@ -43,6 +44,32 @@ class _ChatScreenState extends State<ChatScreen> with TickerProviderStateMixin {
     super.initState();
     _initializeAnimations();
     _setupScrollListener();
+    _loadChats(); // ✅ Load existing history
+  }
+
+  Future<void> _loadChats() async {
+    final token = await TokenStorage.getToken();
+    if (token == null) return;
+
+    try {
+      final chatHistory = await _chatApi.getChats(widget.id, token);
+
+      setState(() {
+        messages.clear();
+        messages.addAll(
+          chatHistory.map(
+            (msg) => {
+              "sender": msg.from == "user" ? "user" : "ai",
+              "text": msg.text,
+            },
+          ),
+        );
+      });
+
+      _scrollToBottom(force: true);
+    } catch (e) {
+      print("Error loading chats: $e");
+    }
   }
 
   void _initializeAnimations() {
@@ -115,7 +142,7 @@ class _ChatScreenState extends State<ChatScreen> with TickerProviderStateMixin {
               ),
             ),
             content: const Text(
-              "If you go back, your chat history will be lost. Are you sure you want to leave?",
+              " Are you sure you want to leave?",
               style: TextStyle(color: Colors.white70),
             ),
             actions: [
@@ -178,7 +205,7 @@ class _ChatScreenState extends State<ChatScreen> with TickerProviderStateMixin {
         actions: [
           TextButton(
             onPressed: () {
-              Navigator.pop(context); // Close the dialog first
+              Navigator.pop(context);
               Navigator.pushReplacement(
                 context,
                 MaterialPageRoute(builder: (_) => const HomeScreen()),
@@ -194,10 +221,7 @@ class _ChatScreenState extends State<ChatScreen> with TickerProviderStateMixin {
               ),
             ),
             onPressed: () {
-              Navigator.of(
-                context,
-                rootNavigator: true,
-              ).pop(); // closes the dialog
+              Navigator.of(context, rootNavigator: true).pop();
               Navigator.pushReplacement(
                 context,
                 MaterialPageRoute(builder: (_) => const ProfileScreen()),
@@ -256,10 +280,10 @@ class _ChatScreenState extends State<ChatScreen> with TickerProviderStateMixin {
 
     _shouldAutoScroll = true;
     _scrollToBottom(force: true);
-    _focusNode.requestFocus(); // Keep keyboard open
+    _focusNode.requestFocus();
 
     try {
-      await _chatApi.streamChat(userMessage, token, _onMessage);
+      await _chatApi.streamChat(userMessage, token, widget.id, _onMessage);
     } catch (e) {
       print("Error in _sendMessage: $e");
       if (messages.isNotEmpty && messages.last["sender"] == "ai") {
@@ -271,7 +295,7 @@ class _ChatScreenState extends State<ChatScreen> with TickerProviderStateMixin {
     } finally {
       setState(() => _isLoading = false);
       _scrollToBottom(force: true);
-      _focusNode.requestFocus(); // Keep keyboard open
+      _focusNode.requestFocus();
     }
   }
 
@@ -311,135 +335,7 @@ class _ChatScreenState extends State<ChatScreen> with TickerProviderStateMixin {
     );
   }
 
-  Widget _buildEnhancedAppBar() {
-    return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
-      decoration: BoxDecoration(
-        gradient: const LinearGradient(
-          begin: Alignment.topLeft,
-          end: Alignment.bottomRight,
-          colors: [Color(0xFF2A1A2A), Color(0xFF1A0A1A)],
-        ),
-        boxShadow: [
-          BoxShadow(
-            color: Colors.pink.withOpacity(0.15),
-            blurRadius: 10,
-            spreadRadius: 2,
-            offset: const Offset(0, 2),
-          ),
-        ],
-      ),
-      child: Row(
-        children: [
-          Material(
-            color: Colors.transparent,
-            child: InkWell(
-              borderRadius: BorderRadius.circular(20),
-              onTap: () async {
-                final shouldExit = await _onWillPop();
-                if (shouldExit && mounted) {
-                  Navigator.pop(context);
-                }
-              },
-              child: Container(
-                padding: const EdgeInsets.all(8),
-                decoration: BoxDecoration(
-                  shape: BoxShape.circle,
-                  color: Colors.pink.withOpacity(0.2),
-                ),
-                child: const Icon(
-                  Icons.arrow_back_ios_new,
-                  color: Colors.white,
-                  size: 20,
-                ),
-              ),
-            ),
-          ),
-          const SizedBox(width: 12),
-          Container(
-            decoration: BoxDecoration(
-              shape: BoxShape.circle,
-              boxShadow: [
-                BoxShadow(
-                  color: Colors.pink.withOpacity(0.4),
-                  blurRadius: 8,
-                  spreadRadius: 1,
-                ),
-              ],
-            ),
-            child: CircleAvatar(
-              radius: 22,
-              backgroundColor: Colors.white.withOpacity(0.1),
-              child: CircleAvatar(
-                radius: 20,
-                backgroundImage: AssetImage(widget.imageAsset),
-              ),
-            ),
-          ),
-          const SizedBox(width: 12),
-          Expanded(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                Text(
-                  widget.characterName,
-                  style: const TextStyle(
-                    fontSize: 18,
-                    fontWeight: FontWeight.bold,
-                    color: Colors.white,
-                  ),
-                  overflow: TextOverflow.ellipsis,
-                ),
-                const SizedBox(height: 2),
-                Row(
-                  mainAxisSize: MainAxisSize.min,
-                  children: [
-                    Container(
-                      width: 6,
-                      height: 6,
-                      decoration: const BoxDecoration(
-                        shape: BoxShape.circle,
-                        color: Colors.green,
-                      ),
-                    ),
-                    const SizedBox(width: 4),
-                    const Flexible(
-                      child: Text(
-                        "Online",
-                        style: TextStyle(fontSize: 12, color: Colors.white70),
-                        overflow: TextOverflow.ellipsis,
-                      ),
-                    ),
-                  ],
-                ),
-              ],
-            ),
-          ),
-          Material(
-            color: Colors.transparent,
-            child: InkWell(
-              borderRadius: BorderRadius.circular(20),
-              onTap: () {},
-              child: Container(
-                padding: const EdgeInsets.all(8),
-                decoration: BoxDecoration(
-                  shape: BoxShape.circle,
-                  color: Colors.purple.withOpacity(0.2),
-                ),
-                child: const Icon(
-                  Icons.more_vert,
-                  color: Colors.white,
-                  size: 20,
-                ),
-              ),
-            ),
-          ),
-        ],
-      ),
-    );
-  }
-
+  /// ✅ Chat bubbles
   Widget _buildChatMessages() {
     return Column(
       children: [
@@ -555,6 +451,72 @@ class _ChatScreenState extends State<ChatScreen> with TickerProviderStateMixin {
     );
   }
 
+  Widget _buildEnhancedAppBar() {
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
+      decoration: BoxDecoration(
+        gradient: const LinearGradient(
+          begin: Alignment.topLeft,
+          end: Alignment.bottomRight,
+          colors: [Color(0xFF2A1A2A), Color(0xFF1A0A1A)],
+        ),
+        boxShadow: [
+          BoxShadow(
+            color: Colors.pink.withOpacity(0.15),
+            blurRadius: 10,
+            spreadRadius: 2,
+            offset: const Offset(0, 2),
+          ),
+        ],
+      ),
+      child: Row(
+        children: [
+          Material(
+            color: Colors.transparent,
+            child: InkWell(
+              borderRadius: BorderRadius.circular(20),
+              onTap: () async {
+                final shouldExit = await _onWillPop();
+                if (shouldExit && mounted) {
+                  Navigator.pop(context);
+                }
+              },
+              child: Container(
+                padding: const EdgeInsets.all(8),
+                decoration: BoxDecoration(
+                  shape: BoxShape.circle,
+                  color: Colors.pink.withOpacity(0.2),
+                ),
+                child: const Icon(
+                  Icons.arrow_back_ios_new,
+                  color: Colors.white,
+                  size: 20,
+                ),
+              ),
+            ),
+          ),
+          const SizedBox(width: 12),
+          CircleAvatar(
+            radius: 22,
+            backgroundImage: NetworkImage(widget.imageAsset),
+          ),
+          const SizedBox(width: 12),
+          Expanded(
+            child: Text(
+              widget.characterName,
+              style: const TextStyle(
+                fontSize: 18,
+                fontWeight: FontWeight.bold,
+                color: Colors.white,
+              ),
+              overflow: TextOverflow.ellipsis,
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+
   Widget _buildEnhancedInputField() {
     return Container(
       padding: const EdgeInsets.all(16),
@@ -581,13 +543,6 @@ class _ChatScreenState extends State<ChatScreen> with TickerProviderStateMixin {
               decoration: BoxDecoration(
                 color: Colors.grey.shade800.withOpacity(0.7),
                 borderRadius: BorderRadius.circular(25),
-                boxShadow: [
-                  BoxShadow(
-                    color: Colors.black.withOpacity(0.2),
-                    offset: const Offset(0, 1),
-                    blurRadius: 4,
-                  ),
-                ],
               ),
               child: TextField(
                 controller: _controller,
@@ -624,44 +579,34 @@ class _ChatScreenState extends State<ChatScreen> with TickerProviderStateMixin {
             ),
           ),
           const SizedBox(width: 8),
-          Material(
-            color: Colors.transparent,
-            child: InkWell(
-              borderRadius: BorderRadius.circular(25),
-              onTap: _sendMessage,
-              child: Container(
-                width: 50,
-                height: 50,
-                decoration: BoxDecoration(
-                  shape: BoxShape.circle,
-                  gradient: const LinearGradient(
-                    colors: [Color(0xFFE91E63), Color(0xFFAD1457)],
-                    begin: Alignment.topLeft,
-                    end: Alignment.bottomRight,
-                  ),
-                  boxShadow: [
-                    BoxShadow(
-                      color: Colors.pink.withOpacity(0.4),
-                      offset: const Offset(0, 2),
-                      blurRadius: 8,
-                    ),
-                  ],
+          InkWell(
+            borderRadius: BorderRadius.circular(25),
+            onTap: _sendMessage,
+            child: Container(
+              width: 50,
+              height: 50,
+              decoration: const BoxDecoration(
+                shape: BoxShape.circle,
+                gradient: LinearGradient(
+                  colors: [Color(0xFFE91E63), Color(0xFFAD1457)],
+                  begin: Alignment.topLeft,
+                  end: Alignment.bottomRight,
                 ),
-                child: _isLoading
-                    ? const Center(
-                        child: SizedBox(
-                          width: 20,
-                          height: 20,
-                          child: CircularProgressIndicator(
-                            strokeWidth: 2,
-                            valueColor: AlwaysStoppedAnimation<Color>(
-                              Colors.white,
-                            ),
+              ),
+              child: _isLoading
+                  ? const Center(
+                      child: SizedBox(
+                        width: 20,
+                        height: 20,
+                        child: CircularProgressIndicator(
+                          strokeWidth: 2,
+                          valueColor: AlwaysStoppedAnimation<Color>(
+                            Colors.white,
                           ),
                         ),
-                      )
-                    : const Icon(Icons.send, color: Colors.white, size: 22),
-              ),
+                      ),
+                    )
+                  : const Icon(Icons.send, color: Colors.white, size: 22),
             ),
           ),
         ],

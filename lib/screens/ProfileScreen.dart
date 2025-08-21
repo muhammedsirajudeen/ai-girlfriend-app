@@ -195,7 +195,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
                     mainAxisAlignment: MainAxisAlignment.center,
                     children: [
                       const Text(
-                        "Fetching your sexy profile...",
+                        "Fetching your  profile...",
                         style: TextStyle(
                           color: Colors.pinkAccent,
                           fontSize: 18,
