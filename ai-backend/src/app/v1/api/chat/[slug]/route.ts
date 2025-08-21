@@ -1,7 +1,7 @@
 import { NextRequest, NextResponse } from "next/server"
-import { getUserGivenAccessToken } from "../../character/route"
 import Message from "@/models/Chat"
 import { withLoggingAndErrorHandling } from "@/decorator/dbDecorator"
+import getUserGivenAccessToken from "@/helper/userHelper"
 
 async function getChat(req: NextRequest) {
     try {

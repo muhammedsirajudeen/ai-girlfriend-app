@@ -5,7 +5,6 @@ import { GoogleGenerativeAI } from "@google/generative-ai";
 import { withLoggingAndErrorHandling } from "@/decorator/dbDecorator";
 import Message from "@/models/Chat";
 import UserCharacter, { IUserCharacter } from "@/models/UserCharacter";
-import { getUserGivenAccessToken } from "../character/route";
 
 // --- Initialize Gemini model once ---
 const genAI = new GoogleGenerativeAI(process.env.GEMINI_KEY as string);
