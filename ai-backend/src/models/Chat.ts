@@ -5,6 +5,7 @@ export interface IMessage extends Document {
     from: string;                    // sender's name/username/email
     text: string;                    // text content
     createdAt: Date;
+    characterId: mongoose.Types.ObjectId
 }
 
 const MessageSchema: Schema<IMessage> = new Schema(
@@ -24,6 +25,12 @@ const MessageSchema: Schema<IMessage> = new Schema(
             required: true,
             trim: true,
         },
+        characterId: {
+            type: Schema.Types.ObjectId,
+            ref: "UserCharacter",
+            required: true
+
+        }
     },
     { timestamps: { createdAt: true, updatedAt: false } } // only createdAt
 );

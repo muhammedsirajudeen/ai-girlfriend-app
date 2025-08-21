@@ -4,7 +4,7 @@ import User, { IUserDocument } from "@/models/User";
 import UserCharacter from "@/models/UserCharacter";
 import { NextRequest, NextResponse } from "next/server";
 
-async function getUserGivenAccessToken(req: NextRequest) {
+export async function getUserGivenAccessToken(req: NextRequest) {
     const authHeader = req.headers.get("authorization");
     if (!authHeader) {
         return null

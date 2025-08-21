@@ -4,6 +4,8 @@ import User, { IUserDocument } from "@/models/User";
 import { GoogleGenerativeAI } from "@google/generative-ai";
 import { withLoggingAndErrorHandling } from "@/decorator/dbDecorator";
 import Message from "@/models/Chat";
+import UserCharacter, { IUserCharacter } from "@/models/UserCharacter";
+import { getUserGivenAccessToken } from "../character/route";
 
 // --- Initialize Gemini model once ---
 const genAI = new GoogleGenerativeAI(process.env.GEMINI_KEY as string);
@@ -40,7 +42,7 @@ async function chatHandler(req: NextRequest) {
 
     // --- Input ---
     const body = await req.json();
-    const { chat, chatId } = body;
+    const { chat, chatId, characterId } = body;
     if (!chat || typeof chat !== "string") {
         return NextResponse.json(
             { message: "Chat message is required" },
@@ -50,29 +52,48 @@ async function chatHandler(req: NextRequest) {
 
     // --- Save user message ---
     const userMessage = await Message.create({
-        chatId: chatId || null, // optional: pass from frontend
+        chatId: chatId || null,
         userId: user.id,
         from: "user",
         text: chat,
+        characterId: characterId
     });
 
-    // --- Prompt ---
-    const prompt = `
-You are a caring Mallu female friend. Always respond affectionately, comforting, and concise.
-User said: "${chat}" the user is a mallu guy
-Respond ONLY in Manglish (Malayalam words in English letters) or simple Malayalam if unsure about a word or sentence.
+    // --- Fetch history (last 10 messages) ---
+    const messages = await Message.find({ userId: user.id, characterId: characterId })
+        .sort({ createdAt: 1 })
+        .limit(10);
+    const userCharacter = await UserCharacter.findOne({ userid: user.id, _id: characterId })
+    if (!userCharacter) {
+        console.log("character not found")
+        return NextResponse.json({ message: "character not found" }, { status: 404 })
+    }
+    // --- Format for Gemini ---
+    const history = messages.map((m) => ({
+        role: m.from === "user" ? "user" : "model",
+        parts: [{ text: m.text }]
+    }));
+    // --- System Prompt ---
+    const systemPrompt = `
+You are a caring Mallu female friend Your name is ${userCharacter.characterName}  you can use this as your identity. Always respond affectionately, comforting, and concise.
+The user is a mallu guy his name is ${user.username}.
+Respond ONLY in Manglish (Malayalam words in English letters) or simple Malayalam if unsure.
 Keep responses short, crisp, warm, and friendly. Don't use the word "machane". Keep it romantic.
-`;
+    `;
+
+    const contents = [
+        { role: "user", parts: [{ text: systemPrompt }] },
+        ...history,
+        { role: "user", parts: [{ text: chat }] }
+    ];
 
     // --- Stream response using ReadableStream ---
     const stream = new ReadableStream({
         async start(controller) {
             try {
-                let botResponse = ""; // collect full response
+                let botResponse = "";
 
-                const result = await model.generateContentStream({
-                    contents: [{ role: "user", parts: [{ text: prompt }] }],
-                });
+                const result = await model.generateContentStream({ contents });
 
                 // Immediately tell frontend the user message was saved
                 controller.enqueue(
@@ -95,6 +116,7 @@ Keep responses short, crisp, warm, and friendly. Don't use the word "machane". K
                     userId: user.id,
                     from: "bot",
                     text: botResponse.trim(),
+                    characterId: characterId
                 });
 
                 // Notify frontend bot message is saved
@@ -130,15 +152,6 @@ Keep responses short, crisp, warm, and friendly. Don't use the word "machane". K
     });
 }
 
-async function getChat(req: NextRequest) {
-    try {
-        return NextResponse.json({ message: "success" }, { status: 200 })
-    } catch (error) {
-        const controllerError = error as Error
-        console.log(`Error in [chat] get ${controllerError.message}`)
-        return NextResponse.json({ message: "Internal server error" }, { status: 500 })
-    }
-}
+
 // ✅ must be a named export
 export const POST = withLoggingAndErrorHandling(chatHandler);
-export const GET = withLoggingAndErrorHandling(getChat);
