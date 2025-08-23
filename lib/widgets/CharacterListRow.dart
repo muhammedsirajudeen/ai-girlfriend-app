@@ -1,5 +1,7 @@
 // widgets/character_avatar_list.dart
 import 'package:ai_girlfriend/api/CharacterApi.dart';
+import 'package:ai_girlfriend/screens/HomeScreen.dart';
+import 'package:ai_girlfriend/screens/ProfileScreen.dart';
 import 'package:ai_girlfriend/widgets/AddNewCharacter.dart';
 import 'package:ai_girlfriend/widgets/CharacterAvatarItem.dart';
 import 'package:ai_girlfriend/widgets/UtilityWidgets.dart';
@@ -42,6 +44,51 @@ class CharacterAvatarList extends StatelessWidget {
     );
   }
 
+  void _showCreditPopup(BuildContext context) {
+    showDialog(
+      context: context,
+      builder: (context) => AlertDialog(
+        backgroundColor: const Color(0xFF1A0A1A),
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(20)),
+        title: const Text(
+          "Credits Exhausted 💔",
+          style: TextStyle(
+            color: Colors.pinkAccent,
+            fontWeight: FontWeight.bold,
+          ),
+        ),
+        content: const Text(
+          "Your credits have been exhausted. Please recharge to continue chatting!",
+          style: TextStyle(color: Colors.white70),
+        ),
+        actions: [
+          TextButton(
+            onPressed: () {
+              Navigator.pop(context);
+            },
+            child: const Text("Later", style: TextStyle(color: Colors.grey)),
+          ),
+          ElevatedButton(
+            style: ElevatedButton.styleFrom(
+              backgroundColor: Colors.white,
+              shape: RoundedRectangleBorder(
+                borderRadius: BorderRadius.circular(12),
+              ),
+            ),
+            onPressed: () {
+              Navigator.of(context, rootNavigator: true).pop();
+              Navigator.pushReplacement(
+                context,
+                MaterialPageRoute(builder: (_) => const ProfileScreen()),
+              );
+            },
+            child: const Text("Recharge"),
+          ),
+        ],
+      ),
+    );
+  }
+
   void _showEditCharacterModal(BuildContext context, Character character) {
     final TextEditingController nameController = TextEditingController(
       text: character.characterName,
@@ -62,6 +109,7 @@ class CharacterAvatarList extends StatelessWidget {
       List.from(character.tags ?? []),
     );
 
+    final ValueNotifier<bool> isLoading = ValueNotifier(false);
     final _formKey = GlobalKey<FormState>();
 
     showModalBottomSheet(
@@ -71,10 +119,11 @@ class CharacterAvatarList extends StatelessWidget {
       shape: const RoundedRectangleBorder(
         borderRadius: BorderRadius.vertical(top: Radius.circular(24)),
       ),
-      builder: (context) {
+      builder: (modalContext) {
+        // Use a different variable name for modal context
         return Padding(
           padding: EdgeInsets.only(
-            bottom: MediaQuery.of(context).viewInsets.bottom,
+            bottom: MediaQuery.of(modalContext).viewInsets.bottom,
             left: 16,
             right: 16,
             top: 24,
@@ -104,7 +153,7 @@ class CharacterAvatarList extends StatelessWidget {
                       onTap: () {
                         // Show "Coming Soon" modal instead of just snackbar
                         showDialog(
-                          context: context,
+                          context: modalContext,
                           builder: (ctx) {
                             return AlertDialog(
                               shape: RoundedRectangleBorder(
@@ -263,64 +312,102 @@ class CharacterAvatarList extends StatelessWidget {
 
                   const SizedBox(height: 24),
 
-                  // Save button
-                  SizedBox(
-                    width: double.infinity,
-                    child: ElevatedButton(
-                      style: ElevatedButton.styleFrom(
-                        backgroundColor: Colors.pinkAccent,
-                        padding: const EdgeInsets.symmetric(vertical: 14),
-                        shape: RoundedRectangleBorder(
-                          borderRadius: BorderRadius.circular(12),
+                  // Save button with loading
+                  ValueListenableBuilder<bool>(
+                    valueListenable: isLoading,
+                    builder: (context, loading, _) {
+                      return SizedBox(
+                        width: double.infinity,
+                        child: ElevatedButton(
+                          style: ElevatedButton.styleFrom(
+                            backgroundColor: Colors.pinkAccent,
+                            padding: const EdgeInsets.symmetric(vertical: 14),
+                            shape: RoundedRectangleBorder(
+                              borderRadius: BorderRadius.circular(12),
+                            ),
+                          ),
+                          onPressed: loading
+                              ? null
+                              : () async {
+                                  if (_formKey.currentState?.validate() ??
+                                      false) {
+                                    String newName = nameController.text.trim();
+                                    List<String> newTraits =
+                                        selectedTraits.value;
+
+                                    isLoading.value = true; // start loading
+
+                                    final status =
+                                        await _CharacterApi.updateCharacter(
+                                          character.id,
+                                          newName,
+                                          newTraits,
+                                        );
+
+                                    isLoading.value = false; // stop loading
+
+                                    if (status == 200) {
+                                      this.onUpdated();
+                                      Navigator.pop(modalContext);
+                                      ScaffoldMessenger.of(
+                                        context, // Use the original context for SnackBar
+                                      ).showSnackBar(
+                                        const SnackBar(
+                                          content: Text(
+                                            "Character updated successfully!",
+                                          ),
+                                          backgroundColor: Colors.green,
+                                          duration: Duration(seconds: 2),
+                                        ),
+                                      );
+                                    } else if (status == 402) {
+                                      // Store the original context before closing modal
+                                      final originalContext = context;
+
+                                      // Close the modal first
+                                      Navigator.pop(modalContext);
+
+                                      // Use Future.delayed to ensure modal is fully closed
+                                      Future.delayed(
+                                        const Duration(milliseconds: 100),
+                                        () {
+                                          _showCreditPopup(originalContext);
+                                        },
+                                      );
+                                    } else {
+                                      ScaffoldMessenger.of(
+                                        context, // Use original context for SnackBar
+                                      ).showSnackBar(
+                                        const SnackBar(
+                                          content: Text(
+                                            "Update failed. Please try again.",
+                                          ),
+                                          backgroundColor: Colors.red,
+                                          duration: Duration(seconds: 2),
+                                        ),
+                                      );
+                                    }
+                                  }
+                                },
+                          child: loading
+                              ? const SizedBox(
+                                  height: 20,
+                                  width: 20,
+                                  child: CircularProgressIndicator(
+                                    color: Colors.white,
+                                    strokeWidth: 2,
+                                  ),
+                                )
+                              : const Text(
+                                  "Save",
+                                  style: TextStyle(
+                                    color: Colors.white,
+                                    fontSize: 16,
+                                  ),
+                                ),
                         ),
-                      ),
-                      onPressed: () async {
-                        if (_formKey.currentState?.validate() ?? false) {
-                          String newName = nameController.text.trim();
-                          List<String> newTraits = selectedTraits.value;
-
-                          print("Updated Name: $newName");
-                          print("Updated Traits: $newTraits");
-
-                          final status = await _CharacterApi.updateCharacter(
-                            character.id,
-                            newName,
-                            newTraits,
-                          );
-
-                          if (status == true) {
-                            // ✅ Success
-                            this.onUpdated();
-                            Navigator.pop(context);
-                            ScaffoldMessenger.of(context).showSnackBar(
-                              const SnackBar(
-                                content: Text(
-                                  "Character updated successfully!",
-                                ),
-                                backgroundColor: Colors.green,
-                                duration: Duration(seconds: 2),
-                              ),
-                            );
-                          } else {
-                            // ❌ Failure
-                            ScaffoldMessenger.of(context).showSnackBar(
-                              const SnackBar(
-                                content: Text(
-                                  "Update failed. Please try again.",
-                                ),
-                                backgroundColor: Colors.red,
-                                duration: Duration(seconds: 2),
-                              ),
-                            );
-                          }
-                        }
-                      },
-
-                      child: const Text(
-                        "Save",
-                        style: TextStyle(color: Colors.white, fontSize: 16),
-                      ),
-                    ),
+                      );
+                    },
                   ),
 
                   const SizedBox(height: 20),

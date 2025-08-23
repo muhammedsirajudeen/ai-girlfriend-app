@@ -27,7 +27,7 @@ const userSchema = new mongoose.Schema<IUserDocument>(
         },
         creditBalance: {
             type: Number,
-            default: 2.5,
+            default: 1.00,
             min: 0,
         },
         paymentProcessing: {

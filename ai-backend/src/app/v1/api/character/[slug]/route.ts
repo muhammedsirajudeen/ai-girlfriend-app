@@ -9,6 +9,9 @@ async function updateCharacterTraits(req: NextRequest) {
         if (!user) {
             return NextResponse.json({ message: "Unauthorized user" }, { status: 401 })
         }
+        if (user.creditBalance <= 0) {
+            return NextResponse.json({ message: "Recharge your credits" }, { status: 402 })
+        }
         const { pathname } = req.nextUrl
         const parts = pathname.split("/") // e.g. /api/chat/123
         const characterId = parts[parts.length - 1] // "123"
@@ -27,6 +30,8 @@ async function updateCharacterTraits(req: NextRequest) {
         }
         character.characterName = body.characterName
         character.tags = body.tags ?? character.tags
+        user.creditBalance -= 1;
+        await user.save()
         await character.save()
         return NextResponse.json({ message: "success" }, { status: 200 })
     } catch (error) {

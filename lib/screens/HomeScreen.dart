@@ -1,19 +1,14 @@
 // home_screen.dart
-import 'dart:io';
 import 'dart:math';
-import 'package:ai_girlfriend/api/AuthApi.dart';
 import 'package:ai_girlfriend/api/CharacterApi.dart';
-import 'package:ai_girlfriend/main.dart';
 import 'package:ai_girlfriend/widgets/HomePageWidgets.dart';
+import 'package:ai_girlfriend/widgets/TutorialModal.dart';
 import 'package:ai_girlfriend/widgets/UtilityWidgets.dart';
 import 'package:flutter/material.dart';
 import 'package:ai_girlfriend/components/CustomNavbar.dart';
-import 'package:ai_girlfriend/screens/ChatScreen.dart';
 import 'package:ai_girlfriend/screens/ProfileScreen.dart';
-
-// Import the new widget files
-// import 'widgets/home_page_widget.dart';
-// import 'widgets/exit_confirmation_dialog.dart';
+import 'package:permission_handler/permission_handler.dart';
+import 'dart:io';
 
 class HomeScreen extends StatefulWidget {
   const HomeScreen({super.key});
@@ -26,6 +21,8 @@ class _HomeScreenState extends State<HomeScreen> {
   int _currentIndex = 0;
   final _CharacterApi = CharacterApi();
   List<Character> _characters = [];
+  bool _showTutorial = false;
+  bool _tutorialChecked = false;
 
   Future<void> getCharacters() async {
     final characters = await _CharacterApi.getCharacters();
@@ -47,18 +44,62 @@ class _HomeScreenState extends State<HomeScreen> {
     }
   }
 
+  Future<void> _checkTutorial() async {
+    final shouldShow = await TutorialService.shouldShowTutorial();
+    setState(() {
+      _showTutorial = shouldShow;
+      _tutorialChecked = true;
+    });
+  }
+
+  void _onTutorialComplete() {
+    setState(() {
+      _showTutorial = false;
+    });
+  }
+
+  /// ✅ Request storage/media permissions at app start
+  Future<void> _requestStoragePermission() async {
+    if (Platform.isAndroid) {
+      // Android 13+ → use photos permission
+      if (await Permission.photos.request().isGranted) {
+        return;
+      }
+
+      // Android 12 and below → use storage permission
+      if (await Permission.storage.request().isGranted) {
+        return;
+      }
+
+      // Show error if denied
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(
+          content: Text("⚠️ Storage permission is required to save files."),
+        ),
+      );
+    }
+  }
+
   // Pages for bottom navigation
   List<Widget> get _pages => [
     HomePageWidget(characters: _characters, onUpdated: getCharacters),
     const ProfileScreen(),
   ];
+
   @override
   void initState() {
     super.initState();
     getCharacters();
+    _checkTutorial();
+    _requestStoragePermission(); // 🔹 Request permission here
   }
 
   Future<bool> _onWillPop() async {
+    // If tutorial is showing and not on last page, prevent back
+    if (_showTutorial) {
+      return false;
+    }
+
     return await showDialog(
           context: context,
           builder: (context) => const ExitConfirmationDialog(),
@@ -72,16 +113,35 @@ class _HomeScreenState extends State<HomeScreen> {
       onWillPop: _onWillPop,
       child: Scaffold(
         backgroundColor: const Color(0xFF0A0A0A),
-        body: _pages[_currentIndex],
-        bottomNavigationBar: CustomBottomNavBar(
-          currentIndex: _currentIndex,
-          onItemSelected: (index) {
-            setState(() {
-              _currentIndex = index;
-            });
-          },
+        body: Stack(
+          children: [
+            // Main app content
+            _pages[_currentIndex],
+
+            // Tutorial overlay
+            if (_tutorialChecked && _showTutorial)
+              TutorialModal(onComplete: _onTutorialComplete),
+          ],
         ),
+        bottomNavigationBar: _showTutorial
+            ? null // Hide bottom nav when tutorial is showing
+            : CustomBottomNavBar(
+                currentIndex: _currentIndex,
+                onItemSelected: (index) {
+                  setState(() {
+                    _currentIndex = index;
+                  });
+                },
+              ),
       ),
     );
+  }
+}
+
+// Extension method to easily reset tutorial for testing purposes
+extension TutorialDebug on _HomeScreenState {
+  void resetTutorialForTesting() async {
+    await TutorialService.resetTutorial();
+    _checkTutorial();
   }
 }

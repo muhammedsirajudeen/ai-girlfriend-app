@@ -80,17 +80,13 @@ class CharacterApi {
     }
   }
 
-  Future<bool> updateCharacter(
-    String id,
-    String name,
-    List<String> tags,
-  ) async {
+  Future<int> updateCharacter(String id, String name, List<String> tags) async {
     try {
       final token = await TokenStorage.getToken();
 
       if (token == null || token.isEmpty) {
         print("❌ No auth token found in SharedPreferences");
-        return false;
+        return 401;
       }
 
       final response = await ApiClient.dio.put(
@@ -101,14 +97,28 @@ class CharacterApi {
 
       if (response.statusCode == 200) {
         print("✅ Character updated: ${response.data}");
-        return true;
+        return 200;
       } else {
         print("⚠️ Failed with status: ${response.statusCode}");
-        return false;
+        return response.statusCode ?? 500;
+      }
+    } on DioException catch (dioError) {
+      // Handle Dio-specific errors (network, server responses, etc.)
+      if (dioError.response != null) {
+        final statusCode = dioError.response!.statusCode ?? 500;
+        print(
+          "❌ DioException with status $statusCode: ${dioError.response!.data}",
+        );
+        return statusCode;
+      } else {
+        // Network error or other Dio error without response
+        print("❌ DioException without response: ${dioError.message}");
+        return 500;
       }
     } catch (e) {
-      print("❌ Error when updating character: $e");
-      return false;
+      // Handle any other unexpected errors
+      print("❌ Unexpected error when updating character: $e");
+      return 500;
     }
   }
 }

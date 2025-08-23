@@ -28,6 +28,7 @@ class _ChatScreenState extends State<ChatScreen> with TickerProviderStateMixin {
   final ChatApi _chatApi = ChatApi();
 
   bool _isLoading = false;
+  bool _isLoadingHistory = true; // ✅ New loading state for history
   String _currentAiResponse = "";
   bool _shouldAutoScroll = true;
 
@@ -48,8 +49,13 @@ class _ChatScreenState extends State<ChatScreen> with TickerProviderStateMixin {
   }
 
   Future<void> _loadChats() async {
+    setState(() => _isLoadingHistory = true); // ✅ Start loading
+
     final token = await TokenStorage.getToken();
-    if (token == null) return;
+    if (token == null) {
+      setState(() => _isLoadingHistory = false); // ✅ Stop loading
+      return;
+    }
 
     try {
       final chatHistory = await _chatApi.getChats(widget.id, token);
@@ -64,11 +70,13 @@ class _ChatScreenState extends State<ChatScreen> with TickerProviderStateMixin {
             },
           ),
         );
+        _isLoadingHistory = false; // ✅ History loaded
       });
 
       _scrollToBottom(force: true);
     } catch (e) {
       print("Error loading chats: $e");
+      setState(() => _isLoadingHistory = false); // ✅ Stop loading on error
     }
   }
 
@@ -335,75 +343,85 @@ class _ChatScreenState extends State<ChatScreen> with TickerProviderStateMixin {
     );
   }
 
-  /// ✅ Chat bubbles
+  /// ✅ Enhanced chat messages with loading states
   Widget _buildChatMessages() {
     return Column(
       children: [
         Expanded(
-          child: ListView.builder(
-            controller: _scrollController,
-            padding: const EdgeInsets.all(16),
-            itemCount: messages.length,
-            itemBuilder: (context, index) {
-              final msg = messages[index];
-              final isUser = msg["sender"] == "user";
-              final text = msg["text"] ?? "";
+          child: _isLoadingHistory
+              ? _buildLoadingIndicator() // ✅ Show loading while fetching history
+              : messages.isEmpty
+              ? _buildStartChatting() // ✅ Show start chatting when no messages
+              : ListView.builder(
+                  controller: _scrollController,
+                  padding: const EdgeInsets.all(16),
+                  itemCount: messages.length,
+                  itemBuilder: (context, index) {
+                    final msg = messages[index];
+                    final isUser = msg["sender"] == "user";
+                    final text = msg["text"] ?? "";
 
-              return Align(
-                alignment: isUser
-                    ? Alignment.centerRight
-                    : Alignment.centerLeft,
-                child: Container(
-                  margin: const EdgeInsets.symmetric(vertical: 4),
-                  constraints: BoxConstraints(
-                    maxWidth: MediaQuery.of(context).size.width * 0.75,
-                  ),
-                  padding: const EdgeInsets.symmetric(
-                    vertical: 12,
-                    horizontal: 16,
-                  ),
-                  decoration: BoxDecoration(
-                    gradient: isUser
-                        ? const LinearGradient(
-                            colors: [Color(0xFFE91E63), Color(0xFFAD1457)],
-                            begin: Alignment.topLeft,
-                            end: Alignment.bottomRight,
-                          )
-                        : const LinearGradient(
-                            colors: [Color(0xFF4A148C), Color(0xFF7B1FA2)],
-                            begin: Alignment.topLeft,
-                            end: Alignment.bottomRight,
-                          ),
-                    borderRadius: BorderRadius.only(
-                      topLeft: const Radius.circular(20),
-                      topRight: const Radius.circular(20),
-                      bottomLeft: Radius.circular(isUser ? 20 : 4),
-                      bottomRight: Radius.circular(isUser ? 4 : 20),
-                    ),
-                    boxShadow: [
-                      BoxShadow(
-                        color: isUser
-                            ? Colors.pink.withOpacity(0.2)
-                            : Colors.purple.withOpacity(0.2),
-                        offset: const Offset(0, 2),
-                        blurRadius: 8,
-                      ),
-                    ],
-                  ),
-                  child: text.isEmpty && !isUser
-                      ? _buildTypingIndicator()
-                      : Text(
-                          text,
-                          style: const TextStyle(
-                            color: Colors.white,
-                            fontSize: 15,
-                            height: 1.3,
-                          ),
+                    return Align(
+                      alignment: isUser
+                          ? Alignment.centerRight
+                          : Alignment.centerLeft,
+                      child: Container(
+                        margin: const EdgeInsets.symmetric(vertical: 4),
+                        constraints: BoxConstraints(
+                          maxWidth: MediaQuery.of(context).size.width * 0.75,
                         ),
+                        padding: const EdgeInsets.symmetric(
+                          vertical: 12,
+                          horizontal: 16,
+                        ),
+                        decoration: BoxDecoration(
+                          gradient: isUser
+                              ? const LinearGradient(
+                                  colors: [
+                                    Color(0xFFE91E63),
+                                    Color(0xFFAD1457),
+                                  ],
+                                  begin: Alignment.topLeft,
+                                  end: Alignment.bottomRight,
+                                )
+                              : const LinearGradient(
+                                  colors: [
+                                    Color(0xFF4A148C),
+                                    Color(0xFF7B1FA2),
+                                  ],
+                                  begin: Alignment.topLeft,
+                                  end: Alignment.bottomRight,
+                                ),
+                          borderRadius: BorderRadius.only(
+                            topLeft: const Radius.circular(20),
+                            topRight: const Radius.circular(20),
+                            bottomLeft: Radius.circular(isUser ? 20 : 4),
+                            bottomRight: Radius.circular(isUser ? 4 : 20),
+                          ),
+                          boxShadow: [
+                            BoxShadow(
+                              color: isUser
+                                  ? Colors.pink.withOpacity(0.2)
+                                  : Colors.purple.withOpacity(0.2),
+                              offset: const Offset(0, 2),
+                              blurRadius: 8,
+                            ),
+                          ],
+                        ),
+                        child: text.isEmpty && !isUser
+                            ? _buildTypingIndicator()
+                            : Text(
+                                text,
+                                style: const TextStyle(
+                                  color: Colors.white,
+                                  fontSize: 15,
+                                  height: 1.3,
+                                ),
+                              ),
+                      ),
+                    );
+                  },
                 ),
-              );
-            },
-          ),
         ),
         if (!_shouldAutoScroll && messages.isNotEmpty)
           Container(
@@ -418,6 +436,137 @@ class _ChatScreenState extends State<ChatScreen> with TickerProviderStateMixin {
             ),
           ),
       ],
+    );
+  }
+
+  /// ✅ Loading indicator while fetching chat history
+  Widget _buildLoadingIndicator() {
+    return Center(
+      child: Column(
+        mainAxisAlignment: MainAxisAlignment.center,
+        children: [
+          Container(
+            padding: const EdgeInsets.all(20),
+            decoration: BoxDecoration(
+              shape: BoxShape.circle,
+              color: Colors.pink.withOpacity(0.1),
+              boxShadow: [
+                BoxShadow(
+                  color: Colors.pink.withOpacity(0.3),
+                  blurRadius: 20,
+                  spreadRadius: 5,
+                ),
+              ],
+            ),
+            child: const CircularProgressIndicator(
+              strokeWidth: 3,
+              valueColor: AlwaysStoppedAnimation<Color>(Colors.pinkAccent),
+            ),
+          ),
+          const SizedBox(height: 24),
+          Text(
+            "Loading your conversations...",
+            style: TextStyle(
+              color: Colors.white.withOpacity(0.8),
+              fontSize: 16,
+              fontWeight: FontWeight.w500,
+            ),
+          ),
+          const SizedBox(height: 8),
+          Text(
+            "Just a moment 💕",
+            style: TextStyle(color: Colors.pink.withOpacity(0.7), fontSize: 14),
+          ),
+        ],
+      ),
+    );
+  }
+
+  /// ✅ Start chatting placeholder when no messages
+  Widget _buildStartChatting() {
+    return Center(
+      child: Column(
+        mainAxisAlignment: MainAxisAlignment.center,
+        children: [
+          Container(
+            width: 120,
+            height: 120,
+            decoration: BoxDecoration(
+              shape: BoxShape.circle,
+              gradient: LinearGradient(
+                colors: [
+                  Colors.pink.withOpacity(0.3),
+                  Colors.purple.withOpacity(0.3),
+                ],
+                begin: Alignment.topLeft,
+                end: Alignment.bottomRight,
+              ),
+              boxShadow: [
+                BoxShadow(
+                  color: Colors.pink.withOpacity(0.2),
+                  blurRadius: 30,
+                  spreadRadius: 10,
+                ),
+              ],
+            ),
+            child: CircleAvatar(
+              radius: 60,
+              backgroundImage: NetworkImage(widget.imageAsset),
+            ),
+          ),
+          const SizedBox(height: 24),
+          Text(
+            "Hey there! 👋",
+            style: const TextStyle(
+              color: Colors.white,
+              fontSize: 24,
+              fontWeight: FontWeight.bold,
+            ),
+          ),
+          const SizedBox(height: 12),
+          Text(
+            "Start chatting with ${widget.characterName}",
+            style: TextStyle(
+              color: Colors.white.withOpacity(0.8),
+              fontSize: 16,
+              fontWeight: FontWeight.w500,
+            ),
+          ),
+          const SizedBox(height: 8),
+          Text(
+            "Send your first message below 💕",
+            style: TextStyle(color: Colors.pink.withOpacity(0.7), fontSize: 14),
+          ),
+          const SizedBox(height: 32),
+          Container(
+            padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 12),
+            decoration: BoxDecoration(
+              borderRadius: BorderRadius.circular(25),
+              border: Border.all(color: Colors.pink.withOpacity(0.3), width: 1),
+              color: Colors.pink.withOpacity(0.1),
+            ),
+            child: Row(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                Icon(
+                  Icons.favorite,
+                  color: Colors.pink.withOpacity(0.7),
+                  size: 18,
+                ),
+                const SizedBox(width: 8),
+                Text(
+                  "Ready to chat",
+                  style: TextStyle(
+                    color: Colors.pink.withOpacity(0.9),
+                    fontSize: 14,
+                    fontWeight: FontWeight.w500,
+                  ),
+                ),
+              ],
+            ),
+          ),
+        ],
+      ),
     );
   }
 
@@ -547,7 +696,8 @@ class _ChatScreenState extends State<ChatScreen> with TickerProviderStateMixin {
               child: TextField(
                 controller: _controller,
                 focusNode: _focusNode,
-                enabled: true,
+                enabled:
+                    !_isLoadingHistory, // ✅ Disable input while loading history
                 maxLines: null,
                 textInputAction: TextInputAction.send,
                 onSubmitted: (_) => _sendMessage(),
@@ -559,7 +709,9 @@ class _ChatScreenState extends State<ChatScreen> with TickerProviderStateMixin {
                 },
                 style: const TextStyle(color: Colors.white, fontSize: 15),
                 decoration: InputDecoration(
-                  hintText: _isLoading
+                  hintText: _isLoadingHistory
+                      ? "Loading chat..."
+                      : _isLoading
                       ? "She's thinking... 💭"
                       : "Type your message... 💕",
                   hintStyle: TextStyle(
@@ -581,14 +733,21 @@ class _ChatScreenState extends State<ChatScreen> with TickerProviderStateMixin {
           const SizedBox(width: 8),
           InkWell(
             borderRadius: BorderRadius.circular(25),
-            onTap: _sendMessage,
+            onTap: _isLoadingHistory
+                ? null
+                : _sendMessage, // ✅ Disable send while loading
             child: Container(
               width: 50,
               height: 50,
-              decoration: const BoxDecoration(
+              decoration: BoxDecoration(
                 shape: BoxShape.circle,
                 gradient: LinearGradient(
-                  colors: [Color(0xFFE91E63), Color(0xFFAD1457)],
+                  colors: _isLoadingHistory
+                      ? [
+                          Colors.grey.shade600,
+                          Colors.grey.shade700,
+                        ] // ✅ Gray when loading
+                      : [const Color(0xFFE91E63), const Color(0xFFAD1457)],
                   begin: Alignment.topLeft,
                   end: Alignment.bottomRight,
                 ),
