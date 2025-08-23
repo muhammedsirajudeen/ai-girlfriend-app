@@ -9,7 +9,12 @@ import 'package:ai_girlfriend/main.dart';
 
 class HomePageWidget extends StatefulWidget {
   final List<Character> characters;
-  const HomePageWidget({super.key, required this.characters});
+  final VoidCallback onUpdated;
+  const HomePageWidget({
+    super.key,
+    required this.characters,
+    required this.onUpdated,
+  });
 
   @override
   State<HomePageWidget> createState() => _HomePageWidgetState();
@@ -83,7 +88,10 @@ class _HomePageWidgetState extends State<HomePageWidget>
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
               const SizedBox(height: 20),
-              CharacterAvatarList(characters: widget.characters),
+              CharacterAvatarList(
+                characters: widget.characters,
+                onUpdated: widget.onUpdated,
+              ),
               const SizedBox(height: 30),
               const Text(
                 'Chats',

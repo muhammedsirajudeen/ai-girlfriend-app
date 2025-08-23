@@ -27,12 +27,6 @@ class _HomeScreenState extends State<HomeScreen> {
   final _CharacterApi = CharacterApi();
   List<Character> _characters = [];
 
-  // Pages for bottom navigation
-  List<Widget> get _pages => [
-    HomePageWidget(characters: _characters),
-    const ProfileScreen(),
-  ];
-
   Future<void> getCharacters() async {
     final characters = await _CharacterApi.getCharacters();
     if (characters != null) {
@@ -53,6 +47,11 @@ class _HomeScreenState extends State<HomeScreen> {
     }
   }
 
+  // Pages for bottom navigation
+  List<Widget> get _pages => [
+    HomePageWidget(characters: _characters, onUpdated: getCharacters),
+    const ProfileScreen(),
+  ];
   @override
   void initState() {
     super.initState();

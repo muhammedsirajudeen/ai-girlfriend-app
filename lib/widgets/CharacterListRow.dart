@@ -9,9 +9,14 @@ import 'dart:ui'; // For ImageFilter.blur
 
 class CharacterAvatarList extends StatelessWidget {
   final List<Character> characters;
+  final VoidCallback onUpdated;
+  final _CharacterApi = CharacterApi();
 
-  const CharacterAvatarList({super.key, required this.characters});
-
+  CharacterAvatarList({
+    super.key,
+    required this.characters,
+    required this.onUpdated,
+  });
   @override
   Widget build(BuildContext context) {
     return SizedBox(
@@ -269,7 +274,7 @@ class CharacterAvatarList extends StatelessWidget {
                           borderRadius: BorderRadius.circular(12),
                         ),
                       ),
-                      onPressed: () {
+                      onPressed: () async {
                         if (_formKey.currentState?.validate() ?? false) {
                           String newName = nameController.text.trim();
                           List<String> newTraits = selectedTraits.value;
@@ -277,9 +282,40 @@ class CharacterAvatarList extends StatelessWidget {
                           print("Updated Name: $newName");
                           print("Updated Traits: $newTraits");
 
-                          Navigator.pop(context);
+                          final status = await _CharacterApi.updateCharacter(
+                            character.id,
+                            newName,
+                            newTraits,
+                          );
+
+                          if (status == true) {
+                            // ✅ Success
+                            this.onUpdated();
+                            Navigator.pop(context);
+                            ScaffoldMessenger.of(context).showSnackBar(
+                              const SnackBar(
+                                content: Text(
+                                  "Character updated successfully!",
+                                ),
+                                backgroundColor: Colors.green,
+                                duration: Duration(seconds: 2),
+                              ),
+                            );
+                          } else {
+                            // ❌ Failure
+                            ScaffoldMessenger.of(context).showSnackBar(
+                              const SnackBar(
+                                content: Text(
+                                  "Update failed. Please try again.",
+                                ),
+                                backgroundColor: Colors.red,
+                                duration: Duration(seconds: 2),
+                              ),
+                            );
+                          }
                         }
                       },
+
                       child: const Text(
                         "Save",
                         style: TextStyle(color: Colors.white, fontSize: 16),

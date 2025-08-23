@@ -79,4 +79,36 @@ class CharacterApi {
       return [];
     }
   }
+
+  Future<bool> updateCharacter(
+    String id,
+    String name,
+    List<String> tags,
+  ) async {
+    try {
+      final token = await TokenStorage.getToken();
+
+      if (token == null || token.isEmpty) {
+        print("❌ No auth token found in SharedPreferences");
+        return false;
+      }
+
+      final response = await ApiClient.dio.put(
+        '/character/$id', // assuming backend expects character id in URL
+        data: {"characterName": name, "tags": tags},
+        options: Options(headers: {'Authorization': 'Bearer $token'}),
+      );
+
+      if (response.statusCode == 200) {
+        print("✅ Character updated: ${response.data}");
+        return true;
+      } else {
+        print("⚠️ Failed with status: ${response.statusCode}");
+        return false;
+      }
+    } catch (e) {
+      print("❌ Error when updating character: $e");
+      return false;
+    }
+  }
 }
