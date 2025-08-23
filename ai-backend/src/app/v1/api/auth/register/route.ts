@@ -33,17 +33,17 @@ async function registerHandler(req: NextRequest) {
     const characters = [
       {
         characterName: "Maya",
-        characterPhoto: "https://res.cloudinary.com/dp0f5mdrj/image/upload/v1755788100/Maya_cfuays.png",
+        characterPhoto: "https://muhammedsirajudeen.github.io/static-assets/Maya.jpg",
         tags: ["Beautiful"]
       },
       {
         characterName: "Keerthi",
-        characterPhoto: "https://res.cloudinary.com/dp0f5mdrj/image/upload/v1755788164/Keerthi_odkuyi.png",
+        characterPhoto: "https://muhammedsirajudeen.github.io/static-assets/Keerthi.jpg",
         tags: ["Soft", "Caring"]
       },
       {
         characterName: "Anjali",
-        characterPhoto: "https://res.cloudinary.com/dp0f5mdrj/image/upload/v1755788210/Anjali_f4s4we.png",
+        characterPhoto: "https://muhammedsirajudeen.github.io/static-assets/Anjali.jpg",
         tags: ["Bold", "Dominant"]
       }
     ]
