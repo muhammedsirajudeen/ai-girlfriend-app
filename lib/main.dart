@@ -1,4 +1,4 @@
-import 'package:ai_girlfriend/screens/LoginScreen.dart';
+import 'package:ai_girlfriend/screens/GetStartedScreen.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_dotenv/flutter_dotenv.dart';
 
@@ -23,7 +23,7 @@ class MyApp extends StatelessWidget {
       ),
 
       navigatorObservers: [routeObserver],
-      home: LoginScreen(),
+      home: GetStartedScreen(),
     );
   }
 }
