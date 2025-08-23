@@ -4,8 +4,8 @@ import 'package:ai_girlfriend/widgets/AddNewCharacter.dart';
 import 'package:ai_girlfriend/widgets/CharacterAvatarItem.dart';
 import 'package:ai_girlfriend/widgets/UtilityWidgets.dart';
 import 'package:flutter/material.dart';
-import 'package:ai_girlfriend/main.dart';
-import 'package:ai_girlfriend/screens/ChatScreen.dart';
+import 'package:dotted_border/dotted_border.dart';
+import 'dart:ui'; // For ImageFilter.blur
 
 class CharacterAvatarList extends StatelessWidget {
   final List<Character> characters;
@@ -20,48 +20,280 @@ class CharacterAvatarList extends StatelessWidget {
         scrollDirection: Axis.horizontal,
         itemCount: characters.length + 1, // +1 for plus button
         itemBuilder: (context, index) {
-          // Plus button at the beginning
           if (index == 0) {
             return const AddNewCharacterButton();
           }
 
-          // Character avatars
-          final character = characters[index - 1]; // -1 because of plus button
+          final character = characters[index - 1]; // -1 for plus button
           final gradient = GradientHelper.getGradientForIndex(index - 1);
 
           return CharacterAvatarItem(
             character: character,
             gradient: gradient,
-            onTap: () => _navigateToChat(context, character),
+            onTap: () => _showEditCharacterModal(context, character),
           );
         },
       ),
     );
   }
 
-  void _navigateToChat(BuildContext context, Character character) {
-    Navigator.push(
-      context,
-      PageRouteBuilder(
-        pageBuilder: (context, animation, secondaryAnimation) => ChatScreen(
-          characterName: character.characterName,
-          imageAsset: character.characterPhoto,
-          id: character.id,
-        ),
-        transitionsBuilder: (context, animation, secondaryAnimation, child) {
-          var begin = const Offset(0.0, 1.0);
-          var end = Offset.zero;
-          var curve = Curves.ease;
-          var tween = Tween(
-            begin: begin,
-            end: end,
-          ).chain(CurveTween(curve: curve));
-          return SlideTransition(
-            position: animation.drive(tween),
-            child: child,
-          );
-        },
+  void _showEditCharacterModal(BuildContext context, Character character) {
+    final TextEditingController nameController = TextEditingController(
+      text: character.characterName,
+    );
+
+    final List<String> allTraits = [
+      "Funny",
+      "Caring",
+      "Smart",
+      "Adventurous",
+      "Romantic",
+      "Serious",
+      "Beautiful",
+      "Bold",
+      "Soft",
+    ];
+    final ValueNotifier<List<String>> selectedTraits = ValueNotifier(
+      List.from(character.tags ?? []),
+    );
+
+    final _formKey = GlobalKey<FormState>();
+
+    showModalBottomSheet(
+      context: context,
+      isScrollControlled: true,
+      backgroundColor: Colors.black87,
+      shape: const RoundedRectangleBorder(
+        borderRadius: BorderRadius.vertical(top: Radius.circular(24)),
       ),
+      builder: (context) {
+        return Padding(
+          padding: EdgeInsets.only(
+            bottom: MediaQuery.of(context).viewInsets.bottom,
+            left: 16,
+            right: 16,
+            top: 24,
+          ),
+          child: Form(
+            key: _formKey,
+            child: SingleChildScrollView(
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Center(
+                    child: Container(
+                      height: 5,
+                      width: 40,
+                      decoration: BoxDecoration(
+                        color: Colors.grey[600],
+                        borderRadius: BorderRadius.circular(10),
+                      ),
+                    ),
+                  ),
+                  const SizedBox(height: 20),
+
+                  // 🔹 Avatar with blur + overlay (centered)
+                  Center(
+                    child: GestureDetector(
+                      onTap: () {
+                        // Show "Coming Soon" modal instead of just snackbar
+                        showDialog(
+                          context: context,
+                          builder: (ctx) {
+                            return AlertDialog(
+                              shape: RoundedRectangleBorder(
+                                borderRadius: BorderRadius.circular(16),
+                              ),
+                              backgroundColor: Colors.black87,
+                              title: const Text(
+                                "Coming Soon",
+                                style: TextStyle(color: Colors.white),
+                              ),
+                              content: const Text(
+                                "Avatar editing feature is coming soon!",
+                                style: TextStyle(color: Colors.white70),
+                              ),
+                              actions: [
+                                TextButton(
+                                  onPressed: () => Navigator.pop(ctx),
+                                  child: const Text(
+                                    "OK",
+                                    style: TextStyle(color: Colors.pinkAccent),
+                                  ),
+                                ),
+                              ],
+                            );
+                          },
+                        );
+                      },
+                      child: Stack(
+                        alignment: Alignment.center,
+                        children: [
+                          ClipRRect(
+                            borderRadius: BorderRadius.circular(60),
+                            child: ImageFiltered(
+                              imageFilter: ImageFilter.blur(
+                                sigmaX: 4,
+                                sigmaY: 4,
+                              ),
+                              child: Image.network(
+                                character.characterPhoto,
+                                height: 100,
+                                width: 100,
+                                fit: BoxFit.cover,
+                              ),
+                            ),
+                          ),
+                          Container(
+                            height: 100,
+                            width: 100,
+                            decoration: BoxDecoration(
+                              borderRadius: BorderRadius.circular(60),
+                              color: Colors.black.withOpacity(0.4),
+                            ),
+                            child: const Icon(
+                              Icons.camera_alt,
+                              color: Colors.white70,
+                              size: 28,
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
+                  ),
+
+                  const SizedBox(height: 20),
+
+                  // Character name field with validation
+                  TextFormField(
+                    controller: nameController,
+                    style: const TextStyle(color: Colors.white),
+                    decoration: InputDecoration(
+                      labelText: "Character Name",
+                      labelStyle: const TextStyle(color: Colors.white70),
+                      filled: true,
+                      fillColor: Colors.white10,
+                      border: OutlineInputBorder(
+                        borderRadius: BorderRadius.circular(12),
+                      ),
+                    ),
+                    validator: (value) {
+                      if (value == null || value.trim().isEmpty) {
+                        return "Name cannot be empty";
+                      }
+                      if (value.trim().length < 3) {
+                        return "Name must be at least 3 characters long";
+                      }
+                      return null;
+                    },
+                  ),
+
+                  const SizedBox(height: 20),
+
+                  const Text(
+                    "Traits",
+                    style: TextStyle(color: Colors.white, fontSize: 16),
+                  ),
+                  const SizedBox(height: 10),
+
+                  // 🔹 Dotted trait chips
+                  ValueListenableBuilder<List<String>>(
+                    valueListenable: selectedTraits,
+                    builder: (context, selected, _) {
+                      return Wrap(
+                        spacing: 8,
+                        runSpacing: 8,
+                        children: allTraits.map((trait) {
+                          final isSelected = selected.contains(trait);
+
+                          return GestureDetector(
+                            onTap: () {
+                              if (isSelected) {
+                                selectedTraits.value = selected
+                                    .where((t) => t != trait)
+                                    .toList();
+                              } else {
+                                selectedTraits.value = [...selected, trait];
+                              }
+                            },
+                            child: DottedBorder(
+                              color: isSelected
+                                  ? Colors.pinkAccent
+                                  : Colors.grey,
+                              strokeWidth: 1.5,
+                              borderType: BorderType.RRect,
+                              radius: const Radius.circular(12),
+                              dashPattern: const [6, 3],
+                              child: AnimatedContainer(
+                                duration: const Duration(milliseconds: 200),
+                                padding: const EdgeInsets.symmetric(
+                                  horizontal: 12,
+                                  vertical: 8,
+                                ),
+                                decoration: BoxDecoration(
+                                  color: isSelected
+                                      ? Colors.pinkAccent.withOpacity(0.2)
+                                      : Colors.transparent,
+                                  borderRadius: BorderRadius.circular(12),
+                                ),
+                                child: Text(
+                                  trait,
+                                  style: TextStyle(
+                                    color: isSelected
+                                        ? Colors.pinkAccent
+                                        : Colors.white70,
+                                    fontWeight: isSelected
+                                        ? FontWeight.bold
+                                        : FontWeight.normal,
+                                  ),
+                                ),
+                              ),
+                            ),
+                          );
+                        }).toList(),
+                      );
+                    },
+                  ),
+
+                  const SizedBox(height: 24),
+
+                  // Save button
+                  SizedBox(
+                    width: double.infinity,
+                    child: ElevatedButton(
+                      style: ElevatedButton.styleFrom(
+                        backgroundColor: Colors.pinkAccent,
+                        padding: const EdgeInsets.symmetric(vertical: 14),
+                        shape: RoundedRectangleBorder(
+                          borderRadius: BorderRadius.circular(12),
+                        ),
+                      ),
+                      onPressed: () {
+                        if (_formKey.currentState?.validate() ?? false) {
+                          String newName = nameController.text.trim();
+                          List<String> newTraits = selectedTraits.value;
+
+                          print("Updated Name: $newName");
+                          print("Updated Traits: $newTraits");
+
+                          Navigator.pop(context);
+                        }
+                      },
+                      child: const Text(
+                        "Save",
+                        style: TextStyle(color: Colors.white, fontSize: 16),
+                      ),
+                    ),
+                  ),
+
+                  const SizedBox(height: 20),
+                ],
+              ),
+            ),
+          ),
+        );
+      },
     );
   }
 }

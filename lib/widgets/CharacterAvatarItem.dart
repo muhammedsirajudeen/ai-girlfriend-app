@@ -45,12 +45,39 @@ class CharacterAvatarItem extends StatelessWidget {
                       radius: 38,
                       backgroundImage: NetworkImage(character.characterPhoto),
                     ),
+
+                    // ✅ Online Status Dot (bottom-right)
                     if (character.isOnline)
                       const Positioned(
                         right: 0,
                         bottom: 0,
                         child: OnlineStatusIndicator(),
                       ),
+
+                    // ✅ Pencil Icon Badge (bottom-left)
+                    Positioned(
+                      left: 0,
+                      bottom: 0,
+                      child: Container(
+                        decoration: BoxDecoration(
+                          shape: BoxShape.circle,
+                          gradient: gradient, // same gradient as avatar border
+                          boxShadow: [
+                            BoxShadow(
+                              color: gradient.colors.first.withOpacity(0.5),
+                              blurRadius: 6,
+                              spreadRadius: 1,
+                            ),
+                          ],
+                        ),
+                        padding: const EdgeInsets.all(3),
+                        child: const Icon(
+                          Icons.edit,
+                          size: 14,
+                          color: Colors.white,
+                        ),
+                      ),
+                    ),
                   ],
                 ),
               ),

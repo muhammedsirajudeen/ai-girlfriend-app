@@ -46,6 +46,7 @@ class _HomeScreenState extends State<HomeScreen> {
             hasNewMessage: random.nextDouble() < 0.3,
             id: character.id,
             userId: '',
+            tags: character.tags,
           );
         }).toList();
       });

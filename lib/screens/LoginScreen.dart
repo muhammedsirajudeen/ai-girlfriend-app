@@ -38,6 +38,31 @@ class _LoginScreenState extends State<LoginScreen>
     _checkLoggedIn();
   }
 
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+
+    // Safe place for precacheImage
+    precacheImage(
+      NetworkImage(
+        "https://muhammedsirajudeen.github.io/static-assets/Maya.jpg",
+      ),
+      context,
+    );
+    precacheImage(
+      NetworkImage(
+        "https://muhammedsirajudeen.github.io/static-assets/Keerthi.jpg",
+      ),
+      context,
+    );
+    precacheImage(
+      NetworkImage(
+        "https://muhammedsirajudeen.github.io/static-assets/Anjali.jpg",
+      ),
+      context,
+    );
+  }
+
   void _setupAnimations() {
     _fadeController = AnimationController(
       duration: const Duration(milliseconds: 1500),

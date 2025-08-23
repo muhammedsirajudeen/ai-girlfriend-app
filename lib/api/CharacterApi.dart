@@ -7,6 +7,7 @@ class Character {
   final String userId;
   final String characterName;
   final String characterPhoto;
+  List<String> tags;
   bool isOnline;
   bool hasNewMessage;
 
@@ -17,6 +18,7 @@ class Character {
     required this.characterPhoto,
     this.isOnline = false,
     this.hasNewMessage = false,
+    required this.tags,
   });
 
   factory Character.fromJson(Map<String, dynamic> json) {
@@ -27,6 +29,9 @@ class Character {
       characterPhoto: json['characterPhoto'] as String,
       isOnline: false,
       hasNewMessage: false,
+      tags:
+          (json['tags'] as List<dynamic>?)?.map((e) => e.toString()).toList() ??
+          [],
     );
   }
 
@@ -36,6 +41,7 @@ class Character {
       "userid": userId,
       "characterName": characterName,
       "characterPhoto": characterPhoto,
+      "tags": tags,
     };
   }
 }
@@ -58,7 +64,6 @@ class CharacterApi {
       if (response.statusCode == 200) {
         print("✅ Response: ${response.data}");
 
-        // Extract characters array only
         final charactersJson = response.data['characters'] as List;
         final characters = charactersJson
             .map((char) => Character.fromJson(char))
