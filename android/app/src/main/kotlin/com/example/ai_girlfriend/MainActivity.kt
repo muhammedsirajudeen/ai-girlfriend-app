@@ -1,4 +1,4 @@
-package com.example.ai_girlfriend
+package com.ciltriq.arikil
 
 import android.os.Bundle
 import android.media.MediaScannerConnection

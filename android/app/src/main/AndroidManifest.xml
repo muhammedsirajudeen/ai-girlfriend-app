@@ -1,5 +1,5 @@
 <manifest xmlns:android="http://schemas.android.com/apk/res/android"
-    package="com.example.ai_girlfriend">
+    package="com.ciltriq.arikil">
 
     <!-- Network access -->
     <uses-permission android:name="android.permission.INTERNET"/>
@@ -31,7 +31,7 @@
 </queries>
 
     <application
-        android:label="ai_girlfriend"
+        android:label="Arikil.ai"
         android:name="${applicationName}"
         android:icon="@mipmap/ic_launcher">
 
