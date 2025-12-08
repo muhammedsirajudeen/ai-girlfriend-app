@@ -8,6 +8,8 @@ export interface IMessage extends Document {
     characterId: mongoose.Types.ObjectId
 }
 
+
+
 const MessageSchema: Schema<IMessage> = new Schema(
     {
         userId: {
