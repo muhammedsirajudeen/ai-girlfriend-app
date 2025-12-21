@@ -1,3 +1,4 @@
+import 'package:ai_girlfriend/screens/TransactionHistoryScreen.dart';
 import 'package:ai_girlfriend/widgets/payment/qr_payment_dialog.dart';
 import 'package:ai_girlfriend/widgets/payment/recharge_screen.dart';
 import 'package:flutter/material.dart';
@@ -18,6 +19,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
   bool paymentProcessing = false;
   final _RegistrationApis = RegistrationApis();
   bool isLoading = true;
+  bool isRefreshing = false;
 
   @override
   void initState() {
@@ -34,6 +36,34 @@ class _ProfileScreenState extends State<ProfileScreen> {
       isLoading = false;
       paymentProcessing = user?.paymentProcessing ?? false;
     });
+  }
+
+  Future<void> _refreshCredits() async {
+    setState(() => isRefreshing = true);
+    final result = await _RegistrationApis.refreshCredits();
+    if (result != null) {
+      setState(() {
+        credits = result['creditBalance'] as double;
+        paymentProcessing = result['paymentProcessing'] as bool;
+        isRefreshing = false;
+      });
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: const Text("Credits refreshed successfully!"),
+          backgroundColor: Colors.green,
+          duration: const Duration(seconds: 2),
+        ),
+      );
+    } else {
+      setState(() => isRefreshing = false);
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: const Text("Failed to refresh credits"),
+          backgroundColor: Colors.red,
+          duration: const Duration(seconds: 2),
+        ),
+      );
+    }
   }
 
   void _showQRPayment(String amount) {
@@ -61,6 +91,15 @@ class _ProfileScreenState extends State<ProfileScreen> {
     );
   }
 
+  void _goToTransactionHistory() {
+    Navigator.push(
+      context,
+      MaterialPageRoute(
+        builder: (context) => const TransactionHistoryScreen(),
+      ),
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
     return Stack(
@@ -78,6 +117,22 @@ class _ProfileScreenState extends State<ProfileScreen> {
               ),
             ),
             centerTitle: true,
+            actions: [
+              IconButton(
+                icon: isRefreshing
+                    ? const SizedBox(
+                        width: 20,
+                        height: 20,
+                        child: CircularProgressIndicator(
+                          color: Colors.pinkAccent,
+                          strokeWidth: 2,
+                        ),
+                      )
+                    : const Icon(Icons.refresh, color: Colors.pinkAccent),
+                onPressed: isRefreshing ? null : _refreshCredits,
+                tooltip: "Refresh Credits",
+              ),
+            ],
           ),
           body: isLoading
               ? Center(
@@ -128,6 +183,11 @@ class _ProfileScreenState extends State<ProfileScreen> {
                               Icons.payment,
                               "Recharge Credits",
                               _goToRecharge,
+                            ),
+                            _buildProfileTile(
+                              Icons.history,
+                              "Transaction History",
+                              _goToTransactionHistory,
                             ),
                             _buildProfileTile(Icons.logout, "Logout", () {
                               TokenStorage.clearToken();

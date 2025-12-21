@@ -1,5 +1,5 @@
 class PaymentConfig {
-  static const String upiId = "muhammedsirajudeen29@oksbi";
+  static const String upiId = "7907140006@okbizaxis";
   static const String merchantName = "Airikil.ai";
   static const String currency = "INR";
   static const String brandName = "Arikil.ai";
@@ -8,7 +8,7 @@ class PaymentConfig {
     required String amount,
     required String username,
   }) {
-    final String transactionNote = "AI+Girlfriend+Credits+($amount)($username)";
+    final String transactionNote = "AI+Girlfriend+Payment+-+$username";
 
     return "upi://pay?pa=$upiId&pn=$merchantName&tn=$transactionNote&am=$amount&cu=$currency";
   }

@@ -1,4 +1,6 @@
-import 'package:ai_girlfriend/widgets/payment/qr_payment_dialog.dart';
+import 'package:ai_girlfriend/api/DodoPaymentsApi.dart';
+import 'package:ai_girlfriend/entity/dodo_payments_config.dart';
+import 'package:ai_girlfriend/services/dodo_payments_launcher.dart';
 import 'package:flutter/material.dart';
 
 class RechargeScreen extends StatelessWidget {
@@ -11,25 +13,78 @@ class RechargeScreen extends StatelessWidget {
     required this.onRecharge,
   });
 
-  void _showQRPayment(BuildContext context, String amount, String credits) {
-    showDialog(
-      context: context,
-      barrierDismissible: true,
-      builder: (context) => QRPaymentDialog(
-        amount: amount,
-        username: username,
-        onPaymentInitiated: () {
-          // Handle payment initiation logic here
+  Future<void> _launchDodoPayments(BuildContext context, String amount) async {
+    try {
+      // Get product ID for the amount
+      final productId = DodoPaymentsConfig.getProductId(amount);
+      
+      if (productId == null) {
+        if (context.mounted) {
           ScaffoldMessenger.of(context).showSnackBar(
-            SnackBar(
-              content: Text("Payment initiated for $credits credits!"),
+            const SnackBar(
+              content: Text("❌ Invalid recharge amount"),
+              backgroundColor: Colors.red,
+              behavior: SnackBarBehavior.floating,
+            ),
+          );
+        }
+        return;
+      }
+
+      // Show loading indicator
+      if (context.mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(
+            content: Text("🔄 Creating checkout session..."),
+            backgroundColor: Colors.blue,
+            behavior: SnackBarBehavior.floating,
+            duration: Duration(seconds: 2),
+          ),
+        );
+      }
+
+      // Create checkout session via backend API
+      final dodoApi = DodoPaymentsApi();
+      final checkoutSession = await dodoApi.createCheckoutSession(
+        productId: productId,
+        username: username.isNotEmpty ? username : null,
+      );
+
+      // Launch checkout URL
+      final result = await DodoPaymentsLauncher.launchCheckout(
+        checkoutSession.checkoutUrl,
+      );
+
+      if (context.mounted) {
+        if (result == DodoPaymentResult.success) {
+          ScaffoldMessenger.of(context).showSnackBar(
+            const SnackBar(
+              content: Text("🚀 Opening payment page..."),
               backgroundColor: Colors.pinkAccent,
               behavior: SnackBarBehavior.floating,
             ),
           );
-        },
-      ),
-    );
+        } else {
+          ScaffoldMessenger.of(context).showSnackBar(
+            const SnackBar(
+              content: Text("❌ Failed to open payment page"),
+              backgroundColor: Colors.red,
+              behavior: SnackBarBehavior.floating,
+            ),
+          );
+        }
+      }
+    } catch (e) {
+      if (context.mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(
+            content: Text("❌ Error: ${e.toString()}"),
+            backgroundColor: Colors.red,
+            behavior: SnackBarBehavior.floating,
+          ),
+        );
+      }
+    }
   }
 
   @override
@@ -422,10 +477,9 @@ class RechargeScreen extends StatelessWidget {
                                           left: isTablet ? 20 : 16,
                                         ),
                                         child: ElevatedButton(
-                                          onPressed: () => _showQRPayment(
+                                          onPressed: () => _launchDodoPayments(
                                             context,
                                             pack["amount"],
-                                            pack["credits"],
                                           ),
                                           style: ElevatedButton.styleFrom(
                                             backgroundColor: pack["isOffer"]
