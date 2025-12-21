@@ -45,6 +45,11 @@ async function registerHandler(req: NextRequest) {
         characterName: "Anjali",
         characterPhoto: "https://muhammedsirajudeen.github.io/static-assets/Anjali.jpg",
         tags: ["Bold", "Dominant"]
+      },
+      {
+        characterName: "Arjun",
+        characterPhoto: "https://muhammedsirajudeen.github.io/static-assets/Arjun.png",
+        tags: ["Bold", "Dominant"]
       }
     ]
     for (const character of characters) {

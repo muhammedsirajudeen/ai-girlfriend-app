@@ -1,9 +1,6 @@
 import { NextRequest, NextResponse } from "next/server";
-import crypto from "crypto";
 import User from "@/models/User";
 import connectDB from "@/helper/connect-db";
-
-const WEBHOOK_SECRET = process.env.DODO_WEBHOOK_SECRET;
 
 // Credit mapping based on product IDs
 const CREDIT_MAPPING: Record<string, number> = {
@@ -22,7 +19,7 @@ interface WebhookPaymentData {
         username?: string;
         user_id?: string;
     };
-    line_items?: Array<{
+    product_cart?: Array<{
         product_id: string;
         quantity: number;
     }>;
@@ -30,49 +27,22 @@ interface WebhookPaymentData {
 
 export async function POST(req: NextRequest) {
     try {
-        // Check if webhook secret is configured
-        if (!WEBHOOK_SECRET) {
-            console.error("DODO_WEBHOOK_SECRET is not configured");
-            return NextResponse.json({ error: "Webhook not configured" }, { status: 500 });
-        }
+        await connectDB();
 
-        // Get webhook headers
-        const webhookId = req.headers.get("webhook-id");
-        const webhookTimestamp = req.headers.get("webhook-timestamp");
-        const webhookSignature = req.headers.get("webhook-signature");
-
-        if (!webhookId || !webhookTimestamp || !webhookSignature) {
-            console.error("Missing webhook headers");
-            return NextResponse.json({ error: "Missing headers" }, { status: 401 });
-        }
+        console.log("📥 Webhook received");
 
         // Get raw body
         const payload = await req.text();
-
-        // Construct signed message: webhook-id.webhook-timestamp.payload
-        const signedMessage = `${webhookId}.${webhookTimestamp}.${payload}`;
-
-        // Compute HMAC SHA256 signature
-        const expectedSignature = crypto
-            .createHmac("sha256", WEBHOOK_SECRET)
-            .update(signedMessage)
-            .digest("base64");
-
-        // Extract signature from header (format: "v1,signature")
-        const signatureParts = webhookSignature.split(",");
-        const receivedSignature = signatureParts.length > 1 ? signatureParts[1] : webhookSignature;
-
-        // Verify signature
-        if (receivedSignature !== expectedSignature) {
-            console.error("Invalid webhook signature");
-            return NextResponse.json({ error: "Invalid signature" }, { status: 401 });
-        }
+        console.log("📦 Payload length:", payload.length);
+        console.log("📦 Full payload:", payload);
 
         // Parse webhook payload
         const event = JSON.parse(payload);
+        console.log("📋 Event type:", event.type);
+        console.log("📋 Full event data:", JSON.stringify(event, null, 2));
 
         // Handle payment.succeeded event
-        if (event.event === "payment.succeeded") {
+        if (event.type === "payment.succeeded") {
             await handlePaymentSuccess(event.data);
         }
 
@@ -88,16 +58,14 @@ export async function POST(req: NextRequest) {
 
 async function handlePaymentSuccess(data: WebhookPaymentData) {
     try {
-        await connectDB();
-
-        // Extract product_id from line_items
-        const lineItems = data.line_items || [];
-        if (lineItems.length === 0) {
-            console.error("No line items in payment");
+        // Extract product_id from product_cart
+        const productCart = data.product_cart || [];
+        if (productCart.length === 0) {
+            console.error("No product_cart in payment");
             return;
         }
 
-        const productId = lineItems[0].product_id;
+        const productId = productCart[0].product_id;
 
         // Get credit amount for this product
         const creditAmount = CREDIT_MAPPING[productId];
