@@ -12,6 +12,22 @@ const CREDIT_MAPPING: Record<string, number> = {
     "pdt_0NUZKhBEJFZfVhgzJVwD0": 200,  // 199 rupee plan
 };
 
+// Type definitions for webhook payload
+interface WebhookPaymentData {
+    payment_id?: string;
+    amount?: number;
+    currency?: string;
+    status?: string;
+    metadata?: {
+        username?: string;
+        user_id?: string;
+    };
+    line_items?: Array<{
+        product_id: string;
+        quantity: number;
+    }>;
+}
+
 export async function POST(req: NextRequest) {
     try {
         // Check if webhook secret is configured
@@ -70,7 +86,7 @@ export async function POST(req: NextRequest) {
     }
 }
 
-async function handlePaymentSuccess(data: any) {
+async function handlePaymentSuccess(data: WebhookPaymentData) {
     try {
         await connectDB();
 

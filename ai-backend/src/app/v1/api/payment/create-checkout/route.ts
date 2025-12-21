@@ -58,7 +58,7 @@ export async function POST(req: NextRequest) {
         }
 
         // Prepare checkout session payload
-        const checkoutPayload: any = {
+        const checkoutPayload: Record<string, unknown> = {
             product_cart: [
                 {
                     product_id: product_id,
