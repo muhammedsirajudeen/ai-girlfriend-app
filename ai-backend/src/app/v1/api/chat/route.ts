@@ -8,7 +8,7 @@ import UserCharacter, { IUserCharacter } from "@/models/UserCharacter";
 
 // --- Initialize Gemini model once ---
 const genAI = new GoogleGenerativeAI(process.env.GEMINI_KEY as string);
-const model = genAI.getGenerativeModel({ model: "gemini-2.0-flash" });
+const model = genAI.getGenerativeModel({ model: "gemini-2.5-flash" });
 
 async function chatHandler(req: NextRequest) {
     // --- Auth ---
