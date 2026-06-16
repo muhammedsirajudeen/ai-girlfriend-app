@@ -22,6 +22,7 @@ async function chatHandler(req: NextRequest) {
         return NextResponse.json({ message: "Token is required" }, { status: 401 });
     }
 
+
     const decoded = await verifyToken(token);
     if (!decoded) {
         return NextResponse.json({ message: "Invalid token" }, { status: 401 });
