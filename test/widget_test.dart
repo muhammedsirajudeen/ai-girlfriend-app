@@ -9,6 +9,7 @@ import 'package:ai_girlfriend/widgets/ReferralShareDialog.dart';
 import 'package:ai_girlfriend/entity/PlayStoreConfig.dart';
 import 'package:ai_girlfriend/api/PlayStoreApi.dart';
 import 'package:ai_girlfriend/widgets/payment/recharge_screen.dart';
+import 'package:ai_girlfriend/services/AdMobService.dart';
 
 void main() {
   group('User Model Tests', () {
@@ -206,8 +207,20 @@ void main() {
     });
   });
 
-  group('AdRewardDialog Widget Tests', () {
-    testWidgets('renders AdRewardDialog with sponsor and countdown', (WidgetTester tester) async {
+  group('AdRewardDialog & Google AdMob Tests', () {
+    test('AdMobService holds correct App ID and Rewarded Ad Unit IDs', () {
+      expect(AdMobService.appId, 'ca-app-pub-3047817166053977~2286044029');
+      expect(AdMobService.productionRewardedAdUnitId, 'ca-app-pub-3047817166053977/6898262366');
+      expect(AdMobService.sampleRewardedAdUnitIdAndroid, 'ca-app-pub-3940256099942544/5224354917');
+
+      AdMobService.useSampleAds = true;
+      expect(AdMobService.rewardedAdUnitId, 'ca-app-pub-3940256099942544/5224354917');
+
+      AdMobService.useSampleAds = false;
+      expect(AdMobService.rewardedAdUnitId, 'ca-app-pub-3047817166053977/6898262366');
+    });
+
+    testWidgets('renders AdRewardDialog with sponsor, reward badge, and Google Ad action without auto-timer', (WidgetTester tester) async {
       tester.view.physicalSize = const Size(800, 1200);
       tester.view.devicePixelRatio = 1.0;
       addTearDown(tester.view.resetPhysicalSize);
@@ -225,8 +238,12 @@ void main() {
       expect(find.text("Arikil AI Premium"), findsOneWidget);
       expect(find.byType(LinearProgressIndicator), findsOneWidget);
 
-      // Verify timer countdown text initially shows
-      expect(find.textContaining("Reward in"), findsOneWidget);
+      // Verify reward badge shows +2 Credits (and no automatic countdown)
+      expect(find.textContaining("Reward: +2 Credits"), findsOneWidget);
+
+      // Verify Google Video Ad action button & unit mode toggle
+      expect(find.text("Watch Google Video Ad (+2 Credits)"), findsOneWidget);
+      expect(find.byType(Switch), findsOneWidget);
     });
   });
 

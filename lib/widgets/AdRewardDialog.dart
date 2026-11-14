@@ -1,5 +1,7 @@
 import 'dart:async';
 import 'package:ai_girlfriend/api/AuthApi.dart';
+import 'package:ai_girlfriend/services/AdMobService.dart';
+import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 
 class AdRewardDialog extends StatefulWidget {
@@ -23,16 +25,15 @@ class AdRewardDialog extends StatefulWidget {
 class _AdRewardDialogState extends State<AdRewardDialog> with SingleTickerProviderStateMixin {
   final _registrationApi = RegistrationApis();
 
-  int _countdown = 5;
-  Timer? _timer;
   bool _adCompleted = false;
   bool _isClaiming = false;
+  bool _isLoadingGoogleAd = false;
   int _sessionAdsWatched = 0;
   double _sessionCreditsEarned = 0.0;
   double? _latestBalance;
   String? _errorMessage;
 
-  // Sponsor themes to vary the ads
+  // Sponsor themes to vary the preview card
   final List<Map<String, dynamic>> _sampleAds = [
     {
       "title": "Arikil AI Premium",
@@ -62,115 +63,78 @@ class _AdRewardDialogState extends State<AdRewardDialog> with SingleTickerProvid
   @override
   void initState() {
     super.initState();
-    _startAd();
+    _adIndex = _sessionAdsWatched % _sampleAds.length;
+    // Preload Google AdMob Rewarded Ad in the background without auto-playing
+    AdMobService.instance.loadRewardedAd();
   }
 
-  void _startAd() {
-    _timer?.cancel();
+  /// Triggered ONLY when user explicitly taps "Watch Google Video Ad"
+  void _watchGoogleAd() {
+    if (_isLoadingGoogleAd || _isClaiming) return;
+
     setState(() {
-      _countdown = 5;
-      _adCompleted = false;
-      _isClaiming = false;
+      _isLoadingGoogleAd = true;
       _errorMessage = null;
-      _adIndex = _sessionAdsWatched % _sampleAds.length;
     });
 
-    _timer = Timer.periodic(const Duration(seconds: 1), (timer) {
-      if (!mounted) {
-        timer.cancel();
-        return;
-      }
-      if (_countdown > 1) {
+    AdMobService.instance.showRewardedAd(
+      onUserEarnedReward: (reward) async {
+        if (!mounted) return;
         setState(() {
-          _countdown--;
+          _isLoadingGoogleAd = false;
+          _isClaiming = true;
         });
-      } else {
-        timer.cancel();
-        _onAdFinished();
-      }
-    });
-  }
 
-  Future<void> _onAdFinished() async {
-    setState(() {
-      _countdown = 0;
-      _isClaiming = true;
-    });
+        final result = await _registrationApi.claimAdReward();
+        if (!mounted) return;
 
-    final result = await _registrationApi.claimAdReward();
+        if (result != null) {
+          final double newBalance = result['creditBalance'] as double;
+          final double earned = result['creditsEarned'] as double;
 
-    if (!mounted) return;
+          setState(() {
+            _isClaiming = false;
+            _adCompleted = true;
+            _sessionAdsWatched++;
+            _sessionCreditsEarned += earned;
+            _latestBalance = newBalance;
+            _adIndex = _sessionAdsWatched % _sampleAds.length;
+          });
 
-    if (result != null) {
-      final double newBalance = result['creditBalance'] as double;
-      final double earned = result['creditsEarned'] as double;
-
-      setState(() {
-        _isClaiming = false;
-        _adCompleted = true;
-        _sessionAdsWatched++;
-        _sessionCreditsEarned += earned;
-        _latestBalance = newBalance;
-      });
-
-      widget.onRewardEarned?.call(newBalance);
-    } else {
-      setState(() {
-        _isClaiming = false;
-        _errorMessage = "Failed to claim reward. Please check your internet connection.";
-      });
-    }
-  }
-
-  @override
-  void dispose() {
-    _timer?.cancel();
-    super.dispose();
+          widget.onRewardEarned?.call(newBalance);
+        } else {
+          setState(() {
+            _isClaiming = false;
+            _errorMessage = "Failed to sync reward with server. Please try again.";
+          });
+        }
+      },
+      onAdClosed: () {
+        if (mounted) {
+          setState(() {
+            _isLoadingGoogleAd = false;
+          });
+        }
+      },
+      onAdFailed: (error) {
+        if (mounted) {
+          setState(() {
+            _isLoadingGoogleAd = false;
+            _errorMessage = "Google Ad: $error\n(Tip: If using the new ad unit, AdMob may take up to an hour to start serving. Toggle to Sample Unit below to test immediately!)";
+          });
+        }
+      },
+    );
   }
 
   void _handleClose() {
-    if (!_adCompleted && _countdown > 0) {
-      showDialog(
-        context: context,
-        builder: (ctx) => AlertDialog(
-          backgroundColor: const Color(0xFF1E1E1E),
-          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
-          title: const Text(
-            "Skip Ad?",
-            style: TextStyle(color: Colors.white, fontWeight: FontWeight.bold),
-          ),
-          content: const Text(
-            "If you close the ad early, you will not receive your +2.00 free credits.",
-            style: TextStyle(color: Colors.white70),
-          ),
-          actions: [
-            TextButton(
-              onPressed: () {
-                Navigator.pop(ctx); // Close confirmation
-                Navigator.pop(context); // Close ad dialog
-              },
-              child: const Text("Exit Anyway", style: TextStyle(color: Colors.grey)),
-            ),
-            ElevatedButton(
-              style: ElevatedButton.styleFrom(
-                backgroundColor: const Color(0xFFE91E63),
-                shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
-              ),
-              onPressed: () => Navigator.pop(ctx),
-              child: const Text("Resume Watching", style: TextStyle(color: Colors.white)),
-            ),
-          ],
-        ),
-      );
-    } else {
-      Navigator.pop(context);
-    }
+    if (_isClaiming) return;
+    Navigator.pop(context);
   }
 
   @override
   Widget build(BuildContext context) {
     final currentAd = _sampleAds[_adIndex];
-    final progress = (5 - _countdown) / 5.0;
 
     return Dialog(
       backgroundColor: Colors.transparent,
@@ -225,7 +189,7 @@ class _AdRewardDialogState extends State<AdRewardDialog> with SingleTickerProvid
                   Row(
                     mainAxisSize: MainAxisSize.min,
                     children: [
-                      // Countdown badge or Completed badge
+                      // Reward Status Badge
                       if (!_adCompleted)
                         Container(
                           padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
@@ -236,10 +200,10 @@ class _AdRewardDialogState extends State<AdRewardDialog> with SingleTickerProvid
                           child: Row(
                             mainAxisSize: MainAxisSize.min,
                             children: [
-                              const Icon(Icons.timer_outlined, size: 14, color: Colors.white70),
+                              const Icon(Icons.diamond_outlined, size: 14, color: Colors.pinkAccent),
                               const SizedBox(width: 4),
                               Text(
-                                _isClaiming ? "Granting..." : "Reward in ${_countdown}s",
+                                _isClaiming ? "Granting..." : "Reward: +2 Credits",
                                 style: const TextStyle(
                                   color: Colors.white,
                                   fontSize: 11,
@@ -285,10 +249,10 @@ class _AdRewardDialogState extends State<AdRewardDialog> with SingleTickerProvid
               ),
             ),
 
-            // Progress Bar
+            // Top Progress / Accent Bar
             ClipRRect(
               child: LinearProgressIndicator(
-                value: _adCompleted ? 1.0 : progress,
+                value: _adCompleted ? 1.0 : (_isLoadingGoogleAd || _isClaiming ? null : 0.0),
                 backgroundColor: const Color(0xFF2C2C2C),
                 valueColor: AlwaysStoppedAnimation(
                   _adCompleted ? Colors.greenAccent : const Color(0xFFE91E63),
@@ -297,12 +261,12 @@ class _AdRewardDialogState extends State<AdRewardDialog> with SingleTickerProvid
               ),
             ),
 
-            // Ad Visual Stage
+            // Main Stage
             Padding(
               padding: const EdgeInsets.all(24.0),
               child: Column(
                 children: [
-                  // Animated Ad Showcase Card
+                  // Showcase Card
                   Container(
                     width: double.infinity,
                     padding: const EdgeInsets.all(24),
@@ -360,6 +324,13 @@ class _AdRewardDialogState extends State<AdRewardDialog> with SingleTickerProvid
                       "Adding +2.00 credits to your account...",
                       style: TextStyle(color: Colors.white70, fontSize: 13),
                     ),
+                  ] else if (_isLoadingGoogleAd) ...[
+                    const CircularProgressIndicator(color: Color(0xFFE91E63), strokeWidth: 2.5),
+                    const SizedBox(height: 12),
+                    const Text(
+                      "Preparing Google Video Ad...",
+                      style: TextStyle(color: Colors.white70, fontSize: 13),
+                    ),
                   ] else if (_adCompleted) ...[
                     Container(
                       padding: const EdgeInsets.all(12),
@@ -404,9 +375,9 @@ class _AdRewardDialogState extends State<AdRewardDialog> with SingleTickerProvid
                       textAlign: TextAlign.center,
                     ),
                   ] else ...[
-                    Text(
-                      "Watch this 5-second ad to gain +2.00 free credits!",
-                      style: TextStyle(color: Colors.white.withValues(alpha: 0.8), fontSize: 13),
+                    const Text(
+                      "Tap below to watch a short video ad and earn +2.00 free credits!",
+                      style: TextStyle(color: Colors.white, fontSize: 13),
                       textAlign: TextAlign.center,
                     ),
                   ],
@@ -421,17 +392,18 @@ class _AdRewardDialogState extends State<AdRewardDialog> with SingleTickerProvid
 
                   const SizedBox(height: 24),
 
-                  // Actions
-                  if (_adCompleted) ...[
-                    // Button to watch another ad consecutively (user wants 5, 10, 20 ads)
+                  // Primary Ad Action
+                  if (!_isLoadingGoogleAd && !_isClaiming) ...[
                     SizedBox(
                       width: double.infinity,
                       height: 48,
                       child: ElevatedButton.icon(
                         icon: const Icon(Icons.play_circle_filled, color: Colors.white),
-                        label: const Text(
-                          "Watch Another Ad (+2 Credits)",
-                          style: TextStyle(
+                        label: Text(
+                          _adCompleted
+                              ? "Watch Another Ad (+2 Credits)"
+                              : "Watch Google Video Ad (+2 Credits)",
+                          style: const TextStyle(
                             color: Colors.white,
                             fontSize: 15,
                             fontWeight: FontWeight.bold,
@@ -441,37 +413,98 @@ class _AdRewardDialogState extends State<AdRewardDialog> with SingleTickerProvid
                           backgroundColor: const Color(0xFFE91E63),
                           shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(24)),
                         ),
-                        onPressed: _startAd,
+                        onPressed: _watchGoogleAd,
                       ),
                     ),
                     const SizedBox(height: 10),
-                    SizedBox(
-                      width: double.infinity,
-                      height: 44,
-                      child: OutlinedButton(
-                        style: OutlinedButton.styleFrom(
-                          side: const BorderSide(color: Color(0xFF444444)),
-                          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(24)),
-                        ),
-                        onPressed: () => Navigator.pop(context),
-                        child: const Text(
-                          "Done / Continue",
-                          style: TextStyle(color: Colors.white, fontSize: 14),
+                    if (_adCompleted) ...[
+                      SizedBox(
+                        width: double.infinity,
+                        height: 44,
+                        child: OutlinedButton(
+                          style: OutlinedButton.styleFrom(
+                            side: const BorderSide(color: Color(0xFF444444)),
+                            shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(24)),
+                          ),
+                          onPressed: () => Navigator.pop(context),
+                          child: const Text(
+                            "Done / Continue",
+                            style: TextStyle(color: Colors.white, fontSize: 14),
+                          ),
                         ),
                       ),
-                    ),
-                  ] else ...[
-                    Text(
-                      "Please wait until the timer finishes to claim your reward",
-                      style: TextStyle(color: Colors.grey.shade600, fontSize: 12),
-                      textAlign: TextAlign.center,
-                    ),
+                    ],
                   ],
+
+                  // Mode Toggle for Sample / Live Ad Unit (only visible in debug mode)
+                  if (kDebugMode) _buildAdMobModeToggle(),
                 ],
               ),
             ),
           ],
         ),
+      ),
+    );
+  }
+
+  Widget _buildAdMobModeToggle() {
+    if (!kDebugMode) return const SizedBox.shrink();
+
+    return Container(
+      margin: const EdgeInsets.only(top: 14),
+      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+      decoration: BoxDecoration(
+        color: const Color(0xFF1E1E1E),
+        borderRadius: BorderRadius.circular(12),
+        border: Border.all(color: Colors.white12),
+      ),
+      child: Row(
+        mainAxisAlignment: MainAxisAlignment.spaceBetween,
+        children: [
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Row(
+                  children: [
+                    Icon(
+                      Icons.ad_units,
+                      size: 14,
+                      color: AdMobService.useSampleAds ? Colors.amberAccent : Colors.pinkAccent,
+                    ),
+                    const SizedBox(width: 6),
+                    Text(
+                      AdMobService.useSampleAds ? "AdMob: Sample Unit" : "AdMob: Live Unit",
+                      style: const TextStyle(
+                        color: Colors.white,
+                        fontSize: 12,
+                        fontWeight: FontWeight.w600,
+                      ),
+                    ),
+                  ],
+                ),
+                const SizedBox(height: 2),
+                Text(
+                  AdMobService.useSampleAds
+                      ? "Recommended while new unit propagates (~1h)"
+                      : "ID: ca-app-pub-.../6898262366",
+                  style: const TextStyle(color: Colors.white54, fontSize: 10),
+                  overflow: TextOverflow.ellipsis,
+                ),
+              ],
+            ),
+          ),
+          Switch(
+            value: AdMobService.useSampleAds,
+            activeThumbColor: const Color(0xFFE91E63),
+            onChanged: (val) {
+              setState(() {
+                AdMobService.useSampleAds = val;
+              });
+              AdMobService.instance.loadRewardedAd();
+            },
+          ),
+        ],
       ),
     );
   }

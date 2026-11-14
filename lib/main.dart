@@ -1,9 +1,12 @@
 import 'package:ai_girlfriend/screens/GetStartedScreen.dart';
+import 'package:ai_girlfriend/services/AdMobService.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_dotenv/flutter_dotenv.dart';
 
 Future<void> main() async {
+  WidgetsFlutterBinding.ensureInitialized();
   await dotenv.load(fileName: ".env"); // load .env file
+  await AdMobService.initialize();
   runApp(const MyApp());
 }
 

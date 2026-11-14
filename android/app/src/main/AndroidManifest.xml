@@ -35,6 +35,11 @@
         android:name="${applicationName}"
         android:icon="@mipmap/ic_launcher">
 
+        <!-- Google Mobile Ads App ID -->
+        <meta-data
+            android:name="com.google.android.gms.ads.APPLICATION_ID"
+            android:value="ca-app-pub-3047817166053977~2286044029"/>
+
         <activity
             android:name=".MainActivity"
             android:exported="true"

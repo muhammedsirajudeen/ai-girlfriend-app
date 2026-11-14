@@ -49,5 +49,8 @@
 		<true/>
 		<key>UIViewControllerBasedStatusBarAppearance</key>
 		<false/>
+		<!-- Google Mobile Ads App ID -->
+		<key>GADApplicationIdentifier</key>
+		<string>ca-app-pub-3047817166053977~2286044029</string>
 	</dict>
 </plist>
