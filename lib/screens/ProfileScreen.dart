@@ -16,6 +16,7 @@ class ProfileScreen extends StatefulWidget {
 class _ProfileScreenState extends State<ProfileScreen> {
   double credits = 0;
   String username = "";
+  String email = "";
   bool paymentProcessing = false;
   final _RegistrationApis = RegistrationApis();
   bool isLoading = true;
@@ -33,6 +34,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
     setState(() {
       credits = user?.creditBalance ?? 0;
       username = user?.username ?? "";
+      email = user?.email ?? "";
       isLoading = false;
       paymentProcessing = user?.paymentProcessing ?? false;
     });
@@ -166,6 +168,16 @@ class _ProfileScreenState extends State<ProfileScreen> {
                           fontWeight: FontWeight.bold,
                         ),
                       ),
+                      if (email.isNotEmpty) ...[
+                        const SizedBox(height: 6),
+                        Text(
+                          email,
+                          style: TextStyle(
+                            color: Colors.white.withOpacity(0.7),
+                            fontSize: 14,
+                          ),
+                        ),
+                      ],
                       const SizedBox(height: 12),
                       Text(
                         "$credits Credits 💕",

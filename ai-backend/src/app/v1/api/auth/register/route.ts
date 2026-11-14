@@ -1,71 +1,130 @@
 // app/api/auth/register/route.ts
 import { NextRequest, NextResponse } from "next/server";
-import User from "@/models/User";            // mongoose model
+import crypto from "crypto";
+import User from "@/models/User";
+import OtpVerification from "@/models/OtpVerification";
 import { hashPassword } from "@/helper/bcrypt-helper";
 import { withLoggingAndErrorHandling } from "@/decorator/dbDecorator";
-import UserCharacter from "@/models/UserCharacter";
+import { sendOtpEmail } from "@/helper/mail-helper";
 
-async function registerHandler(req: NextRequest) {
-  try {
+const EMAIL_REGEX = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 
-    const body = await req.json();
-    const { username, password } = body;
-
-    if (!username) {
-      return NextResponse.json({ message: "username is required" }, { status: 400 });
-    }
-    if (!password) {
-      return NextResponse.json({ message: "password is required" }, { status: 400 });
-    }
-
-    // check if user exists
-    const existingUser = await User.findOne({ username });
-    if (existingUser) {
-      return NextResponse.json({ message: "user already exists" }, { status: 409 });
-    }
-
-    // hash password
-    const hashedPassword = await hashPassword(password);
-
-    // create user
-    const user = await User.create({ username, password: hashedPassword });
-    //create the characters here
-    const characters = [
-      {
-        characterName: "Maya",
-        characterPhoto: "https://muhammedsirajudeen.github.io/static-assets/Maya.jpg",
-        tags: ["Beautiful"]
-      },
-      {
-        characterName: "Keerthi",
-        characterPhoto: "https://muhammedsirajudeen.github.io/static-assets/Keerthi.jpg",
-        tags: ["Soft", "Caring"]
-      },
-      {
-        characterName: "Anjali",
-        characterPhoto: "https://muhammedsirajudeen.github.io/static-assets/Anjali.jpg",
-        tags: ["Bold", "Dominant"]
-      },
-      {
-        characterName: "Arjun",
-        characterPhoto: "https://muhammedsirajudeen.github.io/static-assets/Arjun.png",
-        tags: ["Bold", "Dominant"]
-      }
-    ]
-    for (const character of characters) {
-      await UserCharacter.create({ ...character, userid: user.id })
-    }
-    // you can also create token here (jwt or similar)
-    return NextResponse.json({ message: "User Registered successfully" }, { status: 201 });
-  } catch (error) {
-    const controllerError = error as Error;
-    console.log(`error in [register] ${controllerError.message}`);
-    return NextResponse.json(
-      { message: "Internal server error" },
-      { status: 500 }
-    );
-  }
+function escapeRegex(text: string): string {
+    return text.replace(/[-[\]{}()*+?.,\\^$|#\s]/g, "\\$&");
 }
 
+async function registerHandler(req: NextRequest) {
+    try {
+        const body = await req.json();
+        const { username, email, password } = body;
 
-export const POST = withLoggingAndErrorHandling(registerHandler)
+        // 1. Validate required fields
+        if (!username || typeof username !== "string" || !username.trim()) {
+            return NextResponse.json({ message: "username is required" }, { status: 400 });
+        }
+        if (!email || typeof email !== "string" || !email.trim()) {
+            return NextResponse.json({ message: "email is required" }, { status: 400 });
+        }
+        if (!password || typeof password !== "string" || password.trim().length === 0) {
+            return NextResponse.json({ message: "password is required" }, { status: 400 });
+        }
+
+        const trimmedUsername = username.trim();
+        const normalizedEmail = email.trim().toLowerCase();
+
+        // 2. Validate email format
+        if (!EMAIL_REGEX.test(normalizedEmail)) {
+            return NextResponse.json({ message: "invalid email format" }, { status: 400 });
+        }
+
+        // 3. Validate password length
+        if (password.length < 4) {
+            return NextResponse.json(
+                { message: "password must be at least 4 characters" },
+                { status: 400 }
+            );
+        }
+
+        // 4. Check username uniqueness
+        const existingUsernameUser = await User.findOne({
+            username: { $regex: new RegExp(`^${escapeRegex(trimmedUsername)}$`, "i") },
+        });
+
+        if (existingUsernameUser) {
+            // If the user is verified, or belongs to a different email, reject
+            if (existingUsernameUser.isEmailVerified !== false || existingUsernameUser.email !== normalizedEmail) {
+                return NextResponse.json(
+                    { message: "Username already taken" },
+                    { status: 409 }
+                );
+            }
+        }
+
+        // 5. Check email uniqueness
+        const existingEmailUser = await User.findOne({ email: normalizedEmail });
+        if (existingEmailUser && existingEmailUser.isEmailVerified !== false) {
+            return NextResponse.json(
+                { message: "User with this email already exists" },
+                { status: 409 }
+            );
+        }
+
+        // 6. Hash password
+        const hashedPassword = await hashPassword(password);
+
+        // 7. Create or update unverified user record
+        let user = existingEmailUser;
+        if (user) {
+            user.username = trimmedUsername;
+            user.password = hashedPassword;
+            user.isEmailVerified = false;
+            await user.save();
+        } else {
+            user = await User.create({
+                username: trimmedUsername,
+                email: normalizedEmail,
+                password: hashedPassword,
+                isEmailVerified: false,
+            });
+        }
+
+        // 8. Generate 6-digit OTP
+        const otp = crypto.randomInt(100000, 1000000).toString();
+        const hashedOtp = await hashPassword(otp);
+
+        // 9. Invalidate previous OTPs for this email
+        await OtpVerification.deleteMany({ email: normalizedEmail });
+
+        // 10. Store hashed OTP with 10-minute expiry
+        await OtpVerification.create({
+            email: normalizedEmail,
+            hashedOtp,
+            expiresAt: new Date(Date.now() + 10 * 60 * 1000), // 10 minutes
+            attempts: 0,
+            maxAttempts: 5,
+            lastResentAt: new Date(),
+            used: false,
+        });
+
+        // 11. Send OTP email
+        await sendOtpEmail(normalizedEmail, otp, trimmedUsername);
+
+        return NextResponse.json(
+            {
+                message: "Registration initiated. Verification code sent to your email.",
+                email: normalizedEmail,
+                username: trimmedUsername,
+            },
+            { status: 201 }
+        );
+    } catch (error) {
+        const controllerError = error as Error;
+        console.error(`Error in [register]: ${controllerError.message}`);
+        return NextResponse.json(
+            { message: "Internal server error" },
+            { status: 500 }
+        );
+    }
+}
+
+export const POST = withLoggingAndErrorHandling(registerHandler);

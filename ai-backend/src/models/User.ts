@@ -1,6 +1,8 @@
 import mongoose, { Document, Model } from "mongoose";
 
 export interface IUser {
+    email?: string;
+    isEmailVerified?: boolean;
     username: string;
     password: string;
     creditBalance: number;
@@ -15,11 +17,24 @@ export interface IUserDocument extends IUser, Document {
 
 const userSchema = new mongoose.Schema<IUserDocument>(
     {
+        email: {
+            type: String,
+            unique: true,
+            trim: true,
+            lowercase: true,
+            sparse: true,
+            index: true,
+        },
+        isEmailVerified: {
+            type: Boolean,
+            default: false,
+        },
         username: {
             type: String,
             required: true,
             unique: true,
             trim: true,
+            index: true,
         },
         password: {
             type: String,

@@ -20,7 +20,7 @@ async function verifyHandler(req: NextRequest) {
         return NextResponse.json({ message: "Invalid token" }, { status: 401 });
     }
 
-    const user = await User.findById((decoded as IUserDocument).id);
+    const user = await User.findById((decoded as IUserDocument).id).select("-password");
     if (!user) {
         console.log("user not found")
         return NextResponse.json({ message: "User not found" }, { status: 404 });

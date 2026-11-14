@@ -5,6 +5,8 @@ import 'package:dio/dio.dart';
 
 class User {
   final String id;
+  final String? email;
+  final bool isEmailVerified;
   final String username;
   final String password;
   final double creditBalance;
@@ -15,6 +17,8 @@ class User {
 
   User({
     required this.id,
+    this.email,
+    this.isEmailVerified = false,
     required this.username,
     required this.password,
     required this.creditBalance,
@@ -27,25 +31,34 @@ class User {
   factory User.fromJson(Map<String, dynamic> json) {
     return User(
       id: json['_id'] as String,
-      username: json['username'] as String,
-      password: json['password'] as String,
-      creditBalance: (json['creditBalance'] as num).toDouble(),
-      createdAt: DateTime.parse(json['createdAt'] as String),
-      updatedAt: DateTime.parse(json['updatedAt'] as String),
-      v: json['__v'] as int,
-      paymentProcessing: json['paymentProcessing'] as bool,
+      email: json['email'] as String?,
+      isEmailVerified: (json['isEmailVerified'] as bool?) ?? false,
+      username: (json['username'] as String?) ?? '',
+      password: (json['password'] as String?) ?? '',
+      creditBalance: (json['creditBalance'] as num?)?.toDouble() ?? 0.0,
+      createdAt: json['createdAt'] != null
+          ? DateTime.parse(json['createdAt'] as String)
+          : DateTime.now(),
+      updatedAt: json['updatedAt'] != null
+          ? DateTime.parse(json['updatedAt'] as String)
+          : DateTime.now(),
+      v: (json['__v'] as int?) ?? 0,
+      paymentProcessing: (json['paymentProcessing'] as bool?) ?? false,
     );
   }
 
   Map<String, dynamic> toJson() {
     return {
       '_id': id,
+      if (email != null) 'email': email,
+      'isEmailVerified': isEmailVerified,
       'username': username,
       'password': password,
       'creditBalance': creditBalance,
       'createdAt': createdAt.toIso8601String(),
       'updatedAt': updatedAt.toIso8601String(),
       '__v': v,
+      'paymentProcessing': paymentProcessing,
     };
   }
 }
@@ -100,10 +113,35 @@ class Payment {
   }
 }
 
+class AuthResponse {
+  final int statusCode;
+  final String message;
+  final String? token;
+  final String? email;
+  final String? username;
+  final bool isEmailVerified;
+  final int? retryAfter;
+
+  AuthResponse({
+    required this.statusCode,
+    required this.message,
+    this.token,
+    this.email,
+    this.username,
+    this.isEmailVerified = true,
+    this.retryAfter,
+  });
+
+  bool get isSuccess => statusCode >= 200 && statusCode < 300;
+}
+
 class RegistrationApis {
-  Future<int> loginUser(String username, String password) async {
+  Future<AuthResponse> loginUser(String identifier, String password) async {
     try {
-      final data = json.encode({"username": username, "password": password});
+      final data = json.encode({
+        "identifier": identifier.trim(),
+        "password": password,
+      });
 
       final response = await ApiClient.dio.post(
         '/auth/login',
@@ -112,23 +150,65 @@ class RegistrationApis {
       );
 
       if (response.statusCode == 200) {
-        print("✅ Login Success: ${json.encode(response.data)}");
-        final token = response.data['token'];
-        TokenStorage.saveToken(token);
-        print("the token is $token");
-      } else {
-        print("⚠️ Login Failed: ${response.statusMessage}");
+        final token = response.data['token'] as String?;
+        if (token != null) {
+          await TokenStorage.saveToken(token);
+        }
+        return AuthResponse(
+          statusCode: 200,
+          message: "Login successful",
+          token: token,
+          email: response.data['user']?['email'] as String?,
+          username: response.data['user']?['username'] as String?,
+          isEmailVerified: response.data['user']?['isEmailVerified'] ?? true,
+        );
       }
-      return response.statusCode ?? 500;
+
+      return AuthResponse(
+        statusCode: response.statusCode ?? 500,
+        message: response.statusMessage ?? "Login failed",
+      );
     } catch (e) {
-      print("❌ Error during login: $e");
-      return (e as DioException).response?.statusCode ?? 500;
+      if (e is DioException) {
+        final statusCode = e.response?.statusCode ?? 500;
+        final responseData = e.response?.data;
+        String errorMessage = "Login failed";
+        String? responseEmail;
+        bool isVerified = true;
+
+        if (responseData is Map<String, dynamic>) {
+          errorMessage = responseData['message'] as String? ?? errorMessage;
+          responseEmail = responseData['email'] as String?;
+          if (responseData.containsKey('isEmailVerified')) {
+            isVerified = responseData['isEmailVerified'] as bool? ?? true;
+          }
+        }
+
+        return AuthResponse(
+          statusCode: statusCode,
+          message: errorMessage,
+          email: responseEmail,
+          isEmailVerified: isVerified,
+        );
+      }
+      return AuthResponse(
+        statusCode: 500,
+        message: "An unexpected error occurred: $e",
+      );
     }
   }
 
-  Future<int> registerUser(String username, String password) async {
+  Future<AuthResponse> registerUser({
+    required String username,
+    required String email,
+    required String password,
+  }) async {
     try {
-      final data = json.encode({"username": username, "password": password});
+      final data = json.encode({
+        "username": username.trim(),
+        "email": email.trim(),
+        "password": password,
+      });
 
       final response = await ApiClient.dio.post(
         '/auth/register',
@@ -136,16 +216,152 @@ class RegistrationApis {
         options: Options(headers: {'Content-Type': 'application/json'}),
       );
 
-      if (response.statusCode == 201) {
-        print("✅ Login Success: ${json.encode(response.data)}");
-      } else {
-        print("⚠️ Login Failed: ${response.statusMessage}");
+      final responseData = response.data;
+      String message = "Registration initiated";
+      if (responseData is Map<String, dynamic> && responseData['message'] != null) {
+        message = responseData['message'] as String;
       }
-      return response.statusCode ?? 500;
+
+      return AuthResponse(
+        statusCode: response.statusCode ?? 201,
+        message: message,
+        email: email.trim(),
+        username: username.trim(),
+      );
     } catch (e) {
-      final DioException _dioError = e as DioException;
-      print("❌ Error during register: $_dioError");
-      return _dioError.response?.statusCode ?? 500;
+      if (e is DioException) {
+        final statusCode = e.response?.statusCode ?? 500;
+        final responseData = e.response?.data;
+        String errorMessage = "Registration failed";
+
+        if (responseData is Map<String, dynamic> && responseData['message'] != null) {
+          errorMessage = responseData['message'] as String;
+        }
+
+        return AuthResponse(
+          statusCode: statusCode,
+          message: errorMessage,
+          email: email.trim(),
+          username: username.trim(),
+        );
+      }
+      return AuthResponse(
+        statusCode: 500,
+        message: "An unexpected error occurred: $e",
+      );
+    }
+  }
+
+  Future<AuthResponse> verifyOtp({
+    required String email,
+    required String otp,
+  }) async {
+    try {
+      final data = json.encode({
+        "email": email.trim(),
+        "otp": otp.trim(),
+      });
+
+      final response = await ApiClient.dio.post(
+        '/auth/verify-otp',
+        data: data,
+        options: Options(headers: {'Content-Type': 'application/json'}),
+      );
+
+      final responseData = response.data;
+      String message = "Email verified successfully";
+      if (responseData is Map<String, dynamic> && responseData['message'] != null) {
+        message = responseData['message'] as String;
+      }
+
+      return AuthResponse(
+        statusCode: response.statusCode ?? 200,
+        message: message,
+        email: email.trim(),
+      );
+    } catch (e) {
+      if (e is DioException) {
+        final statusCode = e.response?.statusCode ?? 500;
+        final responseData = e.response?.data;
+        String errorMessage = "Verification failed";
+
+        if (responseData is Map<String, dynamic> && responseData['message'] != null) {
+          errorMessage = responseData['message'] as String;
+        }
+
+        return AuthResponse(
+          statusCode: statusCode,
+          message: errorMessage,
+          email: email.trim(),
+        );
+      }
+      return AuthResponse(
+        statusCode: 500,
+        message: "An unexpected error occurred: $e",
+      );
+    }
+  }
+
+  Future<AuthResponse> resendOtp({
+    required String email,
+  }) async {
+    try {
+      final data = json.encode({
+        "email": email.trim(),
+      });
+
+      final response = await ApiClient.dio.post(
+        '/auth/resend-otp',
+        data: data,
+        options: Options(headers: {'Content-Type': 'application/json'}),
+      );
+
+      final responseData = response.data;
+      String message = "Verification code resent";
+      int? retryAfter;
+
+      if (responseData is Map<String, dynamic>) {
+        if (responseData['message'] != null) {
+          message = responseData['message'] as String;
+        }
+        if (responseData['retryAfter'] != null) {
+          retryAfter = (responseData['retryAfter'] as num).toInt();
+        }
+      }
+
+      return AuthResponse(
+        statusCode: response.statusCode ?? 200,
+        message: message,
+        email: email.trim(),
+        retryAfter: retryAfter,
+      );
+    } catch (e) {
+      if (e is DioException) {
+        final statusCode = e.response?.statusCode ?? 500;
+        final responseData = e.response?.data;
+        String errorMessage = "Failed to resend code";
+        int? retryAfter;
+
+        if (responseData is Map<String, dynamic>) {
+          if (responseData['message'] != null) {
+            errorMessage = responseData['message'] as String;
+          }
+          if (responseData['retryAfter'] != null) {
+            retryAfter = (responseData['retryAfter'] as num).toInt();
+          }
+        }
+
+        return AuthResponse(
+          statusCode: statusCode,
+          message: errorMessage,
+          email: email.trim(),
+          retryAfter: retryAfter,
+        );
+      }
+      return AuthResponse(
+        statusCode: 500,
+        message: "An unexpected error occurred: $e",
+      );
     }
   }
 

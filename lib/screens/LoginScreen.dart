@@ -1,4 +1,5 @@
 import 'package:ai_girlfriend/api/AuthApi.dart';
+import 'package:ai_girlfriend/screens/EmailVerificationScreen.dart';
 import 'package:ai_girlfriend/screens/HomeScreen.dart';
 import 'package:ai_girlfriend/screens/RegisterScreen.dart';
 import 'package:flutter/material.dart';
@@ -12,28 +13,37 @@ class LoginScreen extends StatefulWidget {
 
 class _LoginScreenState extends State<LoginScreen> {
   final _formKey = GlobalKey<FormState>();
-  final _usernameController = TextEditingController();
+  final _identifierController = TextEditingController();
   final _passwordController = TextEditingController();
 
   bool _obscurePassword = true;
   bool _isLoading = false;
   final _registrationApi = RegistrationApis();
 
+  @override
+  void dispose() {
+    _identifierController.dispose();
+    _passwordController.dispose();
+    super.dispose();
+  }
+
   _handleLogin() async {
     if (_formKey.currentState!.validate()) {
       setState(() => _isLoading = true);
 
       try {
-        final username = _usernameController.text.trim();
-        final password = _passwordController.text.trim();
-        final status = await _registrationApi.loginUser(username, password);
+        final identifier = _identifierController.text.trim();
+        final password = _passwordController.text;
+        final response = await _registrationApi.loginUser(identifier, password);
 
+        if (!mounted) return;
         setState(() => _isLoading = false);
 
-        if (status == 200) {
+        if (response.isSuccess) {
+          final displayName = response.username ?? identifier;
           ScaffoldMessenger.of(context).showSnackBar(
             SnackBar(
-              content: Text("സ്വാഗതം $username ❤️"),
+              content: Text("സ്വാഗതം $displayName ❤️"),
               backgroundColor: Colors.green.shade700,
               behavior: SnackBarBehavior.floating,
               shape: RoundedRectangleBorder(
@@ -46,12 +56,38 @@ class _LoginScreenState extends State<LoginScreen> {
             context,
             MaterialPageRoute(builder: (_) => HomeScreen()),
           );
-        } else if (status == 404) {
-          _showErrorSnackBar("Please signup! 😢");
+        } else if (response.statusCode == 403) {
+          // Unverified email: allow user to go directly to verification
+          final verifyEmail = response.email ?? identifier;
+          ScaffoldMessenger.of(context).showSnackBar(
+            SnackBar(
+              content: const Text("Please verify your email before logging in ✉️"),
+              backgroundColor: Colors.orange.shade800,
+              behavior: SnackBarBehavior.floating,
+              action: SnackBarAction(
+                label: "Verify",
+                textColor: Colors.white,
+                onPressed: () {
+                  Navigator.push(
+                    context,
+                    MaterialPageRoute(
+                      builder: (_) => EmailVerificationScreen(email: verifyEmail),
+                    ),
+                  );
+                },
+              ),
+              shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
+            ),
+          );
+        } else if (response.statusCode == 404) {
+          _showErrorSnackBar("User not found! Please register first 😢");
+        } else if (response.statusCode == 401) {
+          _showErrorSnackBar("പാസ്‌വേഡ് തെറ്റ്! (Invalid credentials) 😢");
         } else {
-          _showErrorSnackBar("പാസ്‌വേഡ് തെറ്റ്! 😢");
+          _showErrorSnackBar(response.message);
         }
       } catch (e) {
+        if (!mounted) return;
         setState(() => _isLoading = false);
         _showErrorSnackBar("Login failed. Please try again.");
         print("Login error: $e");
@@ -110,29 +146,27 @@ class _LoginScreenState extends State<LoginScreen> {
           ),
           // Main content
           SafeArea(
-            child: Column(
-              children: [
-                const Spacer(),
-                SingleChildScrollView(
-                  padding: const EdgeInsets.symmetric(horizontal: 24),
-                  child: Container(
-                    width: double.infinity,
-                    constraints: const BoxConstraints(maxWidth: 400),
-                    decoration: BoxDecoration(
-                      color: const Color(0xFF1C1C1C),
-                      borderRadius: BorderRadius.circular(16),
-                      boxShadow: [
-                        BoxShadow(
-                          color: Colors.black.withOpacity(0.3),
-                          blurRadius: 20,
-                          offset: const Offset(0, 8),
-                        ),
-                      ],
-                    ),
-                    padding: const EdgeInsets.all(24),
-                    child: Form(
-                      key: _formKey,
-                      child: Column(
+            child: Center(
+              child: SingleChildScrollView(
+                padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 24),
+                child: Container(
+                  width: double.infinity,
+                  constraints: const BoxConstraints(maxWidth: 400),
+                  decoration: BoxDecoration(
+                    color: const Color(0xFF1C1C1C),
+                    borderRadius: BorderRadius.circular(16),
+                    boxShadow: [
+                      BoxShadow(
+                        color: Colors.black.withOpacity(0.3),
+                        blurRadius: 20,
+                        offset: const Offset(0, 8),
+                      ),
+                    ],
+                  ),
+                  padding: const EdgeInsets.all(24),
+                  child: Form(
+                    key: _formKey,
+                    child: Column(
                         mainAxisSize: MainAxisSize.min,
                         crossAxisAlignment: CrossAxisAlignment.center,
                         children: [
@@ -157,7 +191,7 @@ class _LoginScreenState extends State<LoginScreen> {
                           const Align(
                             alignment: Alignment.centerLeft,
                             child: Text(
-                              "Username",
+                              "Username or Email",
                               style: TextStyle(
                                 color: Colors.white,
                                 fontSize: 14,
@@ -167,16 +201,22 @@ class _LoginScreenState extends State<LoginScreen> {
                           ),
                           const SizedBox(height: 8),
                           TextFormField(
-                            controller: _usernameController,
+                            controller: _identifierController,
+                            keyboardType: TextInputType.emailAddress,
                             style: const TextStyle(
                               color: Colors.white,
                               fontSize: 16,
                             ),
                             decoration: InputDecoration(
-                              hintText: "Enter your username",
+                              hintText: "Enter your username or email",
                               hintStyle: const TextStyle(
                                 color: Color(0xFF666666),
                                 fontSize: 16,
+                              ),
+                              prefixIcon: const Icon(
+                                Icons.person_outline,
+                                color: Color(0xFF666666),
+                                size: 20,
                               ),
                               filled: true,
                               fillColor: const Color(0xFF2C2C2C),
@@ -218,8 +258,8 @@ class _LoginScreenState extends State<LoginScreen> {
                                 fontSize: 12,
                               ),
                             ),
-                            validator: (value) => value == null || value.isEmpty
-                                ? "Username required"
+                            validator: (value) => value == null || value.trim().isEmpty
+                                ? "Username or email required"
                                 : null,
                           ),
                           const SizedBox(height: 20),
@@ -372,12 +412,10 @@ class _LoginScreenState extends State<LoginScreen> {
                     ),
                   ),
                 ),
-                const SizedBox(height: 40),
-              ],
+              ),
             ),
-          ),
-        ],
-      ),
-    );
+          ],
+        ),
+      );
+    }
   }
-}
