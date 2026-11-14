@@ -1,6 +1,7 @@
 import 'package:ai_girlfriend/api/DodoPaymentsApi.dart';
 import 'package:ai_girlfriend/entity/dodo_payments_config.dart';
 import 'package:ai_girlfriend/services/dodo_payments_launcher.dart';
+import 'package:ai_girlfriend/widgets/AdRewardDialog.dart';
 import 'package:flutter/material.dart';
 
 class RechargeScreen extends StatelessWidget {
@@ -221,6 +222,123 @@ class RechargeScreen extends StatelessWidget {
                           isTablet,
                         ),
                       ],
+                    ),
+                  ],
+                ),
+              ),
+
+              // Free Ad Reward Card
+              Container(
+                width: double.infinity,
+                constraints: BoxConstraints(
+                  maxWidth: isTablet ? 600 : double.infinity,
+                ),
+                margin: EdgeInsets.only(bottom: isTablet ? 20 : 16),
+                padding: EdgeInsets.all(isTablet ? 20 : 16),
+                decoration: BoxDecoration(
+                  gradient: LinearGradient(
+                    colors: [
+                      const Color(0xFFE91E63).withOpacity(0.2),
+                      const Color(0xFF1E1E2E),
+                    ],
+                    begin: Alignment.topLeft,
+                    end: Alignment.bottomRight,
+                  ),
+                  borderRadius: BorderRadius.circular(20),
+                  border: Border.all(
+                    color: const Color(0xFFE91E63).withOpacity(0.5),
+                    width: 1.5,
+                  ),
+                ),
+                child: Row(
+                  children: [
+                    Container(
+                      padding: const EdgeInsets.all(12),
+                      decoration: BoxDecoration(
+                        color: const Color(0xFFE91E63).withOpacity(0.2),
+                        shape: BoxShape.circle,
+                      ),
+                      child: const Icon(
+                        Icons.play_circle_fill,
+                        color: Color(0xFFE91E63),
+                        size: 32,
+                      ),
+                    ),
+                    const SizedBox(width: 14),
+                    Expanded(
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Row(
+                            children: [
+                              const Text(
+                                "Watch Ads for Credits",
+                                style: TextStyle(
+                                  color: Colors.white,
+                                  fontWeight: FontWeight.bold,
+                                  fontSize: 15,
+                                ),
+                              ),
+                              const SizedBox(width: 8),
+                              Container(
+                                padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
+                                decoration: BoxDecoration(
+                                  color: Colors.green.shade800,
+                                  borderRadius: BorderRadius.circular(6),
+                                ),
+                                child: const Text(
+                                  "FREE",
+                                  style: TextStyle(
+                                    color: Colors.white,
+                                    fontSize: 10,
+                                    fontWeight: FontWeight.bold,
+                                  ),
+                                ),
+                              ),
+                            ],
+                          ),
+                          const SizedBox(height: 4),
+                          const Text(
+                            "+2 Credits per ad. Watch 5, 10, or 20 ads to stack credits!",
+                            style: TextStyle(
+                              color: Colors.white70,
+                              fontSize: 12,
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
+                    const SizedBox(width: 8),
+                    ElevatedButton(
+                      style: ElevatedButton.styleFrom(
+                        backgroundColor: const Color(0xFFE91E63),
+                        padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
+                        shape: RoundedRectangleBorder(
+                          borderRadius: BorderRadius.circular(16),
+                        ),
+                      ),
+                      onPressed: () {
+                        AdRewardDialog.show(
+                          context,
+                          onRewardEarned: (newBalance) {
+                            ScaffoldMessenger.of(context).showSnackBar(
+                              SnackBar(
+                                content: Text("🎉 +2.00 Credits added! Balance: ${newBalance.toStringAsFixed(2)}"),
+                                backgroundColor: Colors.green.shade700,
+                                behavior: SnackBarBehavior.floating,
+                              ),
+                            );
+                          },
+                        );
+                      },
+                      child: const Text(
+                        "Watch 📺",
+                        style: TextStyle(
+                          color: Colors.white,
+                          fontWeight: FontWeight.bold,
+                          fontSize: 13,
+                        ),
+                      ),
                     ),
                   ],
                 ),

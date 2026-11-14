@@ -504,4 +504,40 @@ class RegistrationApis {
       return null;
     }
   }
+
+  /// Claims +2 free credits by watching an ad
+  Future<Map<String, dynamic>?> claimAdReward() async {
+    try {
+      final token = await TokenStorage.getToken();
+      if (token == null) {
+        print("⚠️ No token found. User might not be logged in.");
+        return null;
+      }
+
+      final response = await ApiClient.dio.post(
+        '/user/reward-ad',
+        options: Options(
+          headers: {
+            'Content-Type': 'application/json',
+            'Authorization': 'Bearer $token',
+          },
+        ),
+      );
+
+      if (response.statusCode == 200) {
+        print("✅ Ad reward credited: ${response.data}");
+        return {
+          'creditBalance': (response.data['creditBalance'] as num).toDouble(),
+          'creditsEarned': (response.data['creditsEarned'] as num).toDouble(),
+          'message': response.data['message'] as String? ?? "Reward granted!",
+        };
+      } else {
+        print("⚠️ Failed to claim ad reward: ${response.statusMessage}");
+        return null;
+      }
+    } catch (e) {
+      print("❌ Error claiming ad reward: $e");
+      return null;
+    }
+  }
 }

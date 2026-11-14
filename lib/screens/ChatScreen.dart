@@ -2,6 +2,7 @@ import 'package:ai_girlfriend/api/ChatApi.dart';
 import 'package:ai_girlfriend/screens/HomeScreen.dart';
 import 'package:ai_girlfriend/screens/ProfileScreen.dart';
 import 'package:ai_girlfriend/services/StorageService.dart';
+import 'package:ai_girlfriend/widgets/AdRewardDialog.dart';
 import 'package:flutter/material.dart';
 
 class ChatScreen extends StatefulWidget {
@@ -220,6 +221,31 @@ class _ChatScreenState extends State<ChatScreen> with TickerProviderStateMixin {
               );
             },
             child: const Text("Later", style: TextStyle(color: Colors.grey)),
+          ),
+          ElevatedButton.icon(
+            style: ElevatedButton.styleFrom(
+              backgroundColor: const Color(0xFFE91E63),
+              foregroundColor: Colors.white,
+              shape: RoundedRectangleBorder(
+                borderRadius: BorderRadius.circular(12),
+              ),
+            ),
+            icon: const Icon(Icons.play_circle_fill, size: 18),
+            label: const Text("Watch Ad (+2)"),
+            onPressed: () {
+              Navigator.pop(context);
+              AdRewardDialog.show(
+                context,
+                onRewardEarned: (newBalance) {
+                  ScaffoldMessenger.of(context).showSnackBar(
+                    SnackBar(
+                      content: Text("Earned +2 credits! Balance: $newBalance"),
+                      backgroundColor: Colors.pinkAccent,
+                    ),
+                  );
+                },
+              );
+            },
           ),
           ElevatedButton(
             style: ElevatedButton.styleFrom(

@@ -4,6 +4,7 @@ import 'package:ai_girlfriend/api/AuthApi.dart';
 import 'package:ai_girlfriend/screens/LoginScreen.dart';
 import 'package:ai_girlfriend/screens/RegisterScreen.dart';
 import 'package:ai_girlfriend/screens/EmailVerificationScreen.dart';
+import 'package:ai_girlfriend/widgets/AdRewardDialog.dart';
 
 void main() {
   group('User Model Tests', () {
@@ -197,6 +198,30 @@ void main() {
       await tester.tap(verifyBtn);
       await tester.pump();
       expect(find.text("Enter the complete 6-digit code"), findsOneWidget);
+    });
+  });
+
+  group('AdRewardDialog Widget Tests', () {
+    testWidgets('renders AdRewardDialog with sponsor and countdown', (WidgetTester tester) async {
+      tester.view.physicalSize = const Size(800, 1200);
+      tester.view.devicePixelRatio = 1.0;
+      addTearDown(tester.view.resetPhysicalSize);
+
+      await tester.pumpWidget(
+        const MaterialApp(
+          home: Scaffold(
+            body: AdRewardDialog(),
+          ),
+        ),
+      );
+
+      // Verify header and reward indicator
+      expect(find.text("Featured Partner"), findsOneWidget);
+      expect(find.text("Arikil AI Premium"), findsOneWidget);
+      expect(find.byType(LinearProgressIndicator), findsOneWidget);
+
+      // Verify timer countdown text initially shows
+      expect(find.textContaining("Reward in"), findsOneWidget);
     });
   });
 }

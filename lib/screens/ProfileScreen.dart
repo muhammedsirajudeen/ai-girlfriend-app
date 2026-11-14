@@ -1,6 +1,7 @@
 import 'package:ai_girlfriend/screens/TransactionHistoryScreen.dart';
 import 'package:ai_girlfriend/widgets/payment/qr_payment_dialog.dart';
 import 'package:ai_girlfriend/widgets/payment/recharge_screen.dart';
+import 'package:ai_girlfriend/widgets/AdRewardDialog.dart';
 import 'package:flutter/material.dart';
 import 'package:ai_girlfriend/screens/LoginScreen.dart';
 import 'package:ai_girlfriend/services/StorageService.dart';
@@ -80,6 +81,17 @@ class _ProfileScreenState extends State<ProfileScreen> {
           _RegistrationApis.paymentProcessing();
         },
       ),
+    );
+  }
+
+  void _watchAdForCredits() {
+    AdRewardDialog.show(
+      context,
+      onRewardEarned: (newBalance) {
+        setState(() {
+          credits = newBalance;
+        });
+      },
     );
   }
 
@@ -187,10 +199,85 @@ class _ProfileScreenState extends State<ProfileScreen> {
                           fontWeight: FontWeight.w500,
                         ),
                       ),
-                      const SizedBox(height: 40),
+                      const SizedBox(height: 16),
+                      // Watch Ads Banner near Credits section
+                      Container(
+                        padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
+                        decoration: BoxDecoration(
+                          gradient: LinearGradient(
+                            colors: [
+                              const Color(0xFFE91E63).withOpacity(0.18),
+                              const Color(0xFF2C152B),
+                            ],
+                            begin: Alignment.topLeft,
+                            end: Alignment.bottomRight,
+                          ),
+                          borderRadius: BorderRadius.circular(14),
+                          border: Border.all(
+                            color: const Color(0xFFE91E63).withOpacity(0.4),
+                          ),
+                        ),
+                        child: Row(
+                          children: [
+                            const Icon(
+                              Icons.play_circle_fill_rounded,
+                              color: Color(0xFFE91E63),
+                              size: 32,
+                            ),
+                            const SizedBox(width: 12),
+                            Expanded(
+                              child: Column(
+                                crossAxisAlignment: CrossAxisAlignment.start,
+                                children: [
+                                  const Text(
+                                    "Watch Ads for Free Credits",
+                                    style: TextStyle(
+                                      color: Colors.white,
+                                      fontWeight: FontWeight.bold,
+                                      fontSize: 14,
+                                    ),
+                                  ),
+                                  const SizedBox(height: 2),
+                                  Text(
+                                    "Earn +2 credits per ad (watch 5, 10, 20+)",
+                                    style: TextStyle(
+                                      color: Colors.white.withOpacity(0.7),
+                                      fontSize: 12,
+                                    ),
+                                  ),
+                                ],
+                              ),
+                            ),
+                            ElevatedButton(
+                              onPressed: _watchAdForCredits,
+                              style: ElevatedButton.styleFrom(
+                                backgroundColor: const Color(0xFFE91E63),
+                                padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
+                                shape: RoundedRectangleBorder(
+                                  borderRadius: BorderRadius.circular(20),
+                                ),
+                              ),
+                              child: const Text(
+                                "+2 📺",
+                                style: TextStyle(
+                                  color: Colors.white,
+                                  fontWeight: FontWeight.bold,
+                                  fontSize: 13,
+                                ),
+                              ),
+                            ),
+                          ],
+                        ),
+                      ),
+                      const SizedBox(height: 24),
                       Expanded(
                         child: ListView(
                           children: [
+                            _buildProfileTile(
+                              Icons.play_circle_filled,
+                              "Watch Ads (+2 Free Credits)",
+                              _watchAdForCredits,
+                            ),
                             _buildProfileTile(
                               Icons.payment,
                               "Recharge Credits",
