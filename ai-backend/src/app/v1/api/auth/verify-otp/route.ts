@@ -3,8 +3,10 @@ import { NextRequest, NextResponse } from "next/server";
 import User from "@/models/User";
 import OtpVerification from "@/models/OtpVerification";
 import UserCharacter from "@/models/UserCharacter";
+import Payment from "@/models/Payment";
 import { verifyPassword } from "@/helper/bcrypt-helper";
 import { withLoggingAndErrorHandling } from "@/decorator/dbDecorator";
+import { ensureUserReferralCode, REFERRAL_CONSTANTS } from "@/helper/referral-helper";
 
 async function verifyOtpHandler(req: NextRequest) {
     try {
@@ -85,8 +87,71 @@ async function verifyOtpHandler(req: NextRequest) {
         otpDoc.used = true;
         await otpDoc.save();
 
-        // 7. Activate user
+        // 7. Activate user & guarantee referral code
         user.isEmailVerified = true;
+        await ensureUserReferralCode(user);
+
+        // Check if user was invited via a referral link/code (Network Loop)
+        let referralRewardApplied = false;
+        if (user.referredBy) {
+            const referrer = await User.findById(user.referredBy);
+            if (referrer) {
+                const referrerBonus = REFERRAL_CONSTANTS.REFERRER_BONUS; // 5.0
+                const inviteeBonus = REFERRAL_CONSTANTS.INVITEE_BONUS; // 5.0
+
+                // Award Referrer
+                referrer.creditBalance = Number(((referrer.creditBalance || 0) + referrerBonus).toFixed(2));
+                referrer.referralCount = (referrer.referralCount || 0) + 1;
+                referrer.totalReferralCreditsEarned = Number(
+                    ((referrer.totalReferralCreditsEarned || 0) + referrerBonus).toFixed(2)
+                );
+                await referrer.save();
+
+                // Award Invitee (Bonus welcome credits)
+                user.creditBalance = Number(((user.creditBalance || 1.0) + inviteeBonus).toFixed(2));
+                referralRewardApplied = true;
+
+                // Record Payment transactions for audit trail
+                await Payment.create({
+                    userId: referrer._id,
+                    username: referrer.username,
+                    productId: "referral_network_bonus",
+                    amount: 0,
+                    currency: "INR",
+                    status: "confirmed",
+                    credits: referrerBonus,
+                    metadata: {
+                        type: "referral_referrer_reward",
+                        description: `Referral reward: friend ${user.username} joined via your invite link (+${referrerBonus} credits)`,
+                        invitedUserId: user._id,
+                        invitedUsername: user.username,
+                        timestamp: new Date(),
+                    },
+                });
+
+                await Payment.create({
+                    userId: user._id,
+                    username: user.username,
+                    productId: "referral_welcome_bonus",
+                    amount: 0,
+                    currency: "INR",
+                    status: "confirmed",
+                    credits: inviteeBonus,
+                    metadata: {
+                        type: "referral_invitee_reward",
+                        description: `Welcome bonus: joined via invite code from ${referrer.username} (+${inviteeBonus} credits)`,
+                        referrerUserId: referrer._id,
+                        referrerUsername: referrer.username,
+                        timestamp: new Date(),
+                    },
+                });
+
+                console.log(
+                    `🎉 Referral network loop: Referrer ${referrer.username} earned +${referrerBonus} credits, Invitee ${user.username} earned +${inviteeBonus} credits.`
+                );
+            }
+        }
+
         await user.save();
 
         // 8. Create default characters if not already created
@@ -125,6 +190,8 @@ async function verifyOtpHandler(req: NextRequest) {
                 message: "Email verified successfully! You can now log in.",
                 email: user.email,
                 username: user.username,
+                creditBalance: user.creditBalance,
+                referralRewardApplied,
             },
             { status: 200 }
         );

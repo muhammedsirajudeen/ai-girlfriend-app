@@ -7,7 +7,9 @@
     "build": "next build",
     "start": "next start",
     "lint": "next lint",
-    "test:auth": "tsx test/test-auth-scenarios.ts"
+    "test:auth": "tsx test/test-auth-scenarios.ts",
+    "test:referral": "tsx test/test-referral-scenarios.ts",
+    "test:playstore": "tsx test/test-playstore-scenarios.ts"
   },
   "dependencies": {
     "@google/generative-ai": "^0.24.1",

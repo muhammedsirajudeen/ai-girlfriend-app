@@ -15,6 +15,7 @@ class _RegisterScreenState extends State<RegisterScreen> {
   final _emailController = TextEditingController();
   final _passwordController = TextEditingController();
   final _confirmPasswordController = TextEditingController();
+  final _referralCodeController = TextEditingController();
   final _registrationApi = RegistrationApis();
 
   bool _obscurePassword = true;
@@ -27,6 +28,7 @@ class _RegisterScreenState extends State<RegisterScreen> {
     _emailController.dispose();
     _passwordController.dispose();
     _confirmPasswordController.dispose();
+    _referralCodeController.dispose();
     super.dispose();
   }
 
@@ -37,11 +39,13 @@ class _RegisterScreenState extends State<RegisterScreen> {
       final username = _usernameController.text.trim();
       final email = _emailController.text.trim();
       final password = _passwordController.text;
+      final referralCode = _referralCodeController.text.trim();
 
       final response = await _registrationApi.registerUser(
         username: username,
         email: email,
         password: password,
+        referralCode: referralCode.isNotEmpty ? referralCode : null,
       );
 
       if (!mounted) return;
@@ -395,6 +399,71 @@ class _RegisterScreenState extends State<RegisterScreen> {
                                 return "Passwords do not match";
                               return null;
                             },
+                          ),
+                          const SizedBox(height: 20),
+
+                          // Referral Code (Optional)
+                          const Align(
+                            alignment: Alignment.centerLeft,
+                            child: Text.rich(
+                              TextSpan(
+                                text: "Referral Code ",
+                                style: TextStyle(
+                                  color: Colors.white,
+                                  fontSize: 14,
+                                  fontWeight: FontWeight.w500,
+                                ),
+                                children: [
+                                  TextSpan(
+                                    text: "(Optional - Get +5 Bonus)",
+                                    style: TextStyle(
+                                      color: Colors.pinkAccent,
+                                      fontSize: 12,
+                                      fontWeight: FontWeight.w400,
+                                    ),
+                                  ),
+                                ],
+                              ),
+                            ),
+                          ),
+                          const SizedBox(height: 8),
+                          TextFormField(
+                            controller: _referralCodeController,
+                            textCapitalization: TextCapitalization.characters,
+                            style: const TextStyle(
+                              color: Colors.white,
+                              letterSpacing: 1.5,
+                              fontWeight: FontWeight.w600,
+                            ),
+                            decoration: InputDecoration(
+                              hintText: "Invite code (e.g. REF1234)",
+                              hintStyle: const TextStyle(
+                                color: Color(0xFF666666),
+                                letterSpacing: 0,
+                                fontWeight: FontWeight.normal,
+                              ),
+                              filled: true,
+                              fillColor: const Color(0xFF2C2C2C),
+                              contentPadding: const EdgeInsets.symmetric(
+                                horizontal: 16,
+                                vertical: 16,
+                              ),
+                              border: OutlineInputBorder(
+                                borderRadius: BorderRadius.circular(12),
+                                borderSide: BorderSide.none,
+                              ),
+                              focusedBorder: OutlineInputBorder(
+                                borderRadius: BorderRadius.circular(12),
+                                borderSide: const BorderSide(
+                                  color: Color(0xFFE91E63),
+                                  width: 1,
+                                ),
+                              ),
+                              prefixIcon: const Icon(
+                                Icons.card_giftcard,
+                                color: Color(0xFF666666),
+                              ),
+                            ),
                           ),
                           const SizedBox(height: 32),
 

@@ -7,8 +7,6 @@ import 'package:ai_girlfriend/widgets/UtilityWidgets.dart';
 import 'package:flutter/material.dart';
 import 'package:ai_girlfriend/components/CustomNavbar.dart';
 import 'package:ai_girlfriend/screens/ProfileScreen.dart';
-import 'package:permission_handler/permission_handler.dart';
-import 'dart:io';
 
 class HomeScreen extends StatefulWidget {
   const HomeScreen({super.key});
@@ -58,28 +56,6 @@ class _HomeScreenState extends State<HomeScreen> {
     });
   }
 
-  /// ✅ Request storage/media permissions at app start
-  Future<void> _requestStoragePermission() async {
-    if (Platform.isAndroid) {
-      // Android 13+ → use photos permission
-      if (await Permission.photos.request().isGranted) {
-        return;
-      }
-
-      // Android 12 and below → use storage permission
-      if (await Permission.storage.request().isGranted) {
-        return;
-      }
-
-      // Show error if denied
-      ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(
-          content: Text("⚠️ Storage permission is required to save files."),
-        ),
-      );
-    }
-  }
-
   // Pages for bottom navigation
   List<Widget> get _pages => [
     HomePageWidget(characters: _characters, onUpdated: getCharacters),
@@ -91,7 +67,6 @@ class _HomeScreenState extends State<HomeScreen> {
     super.initState();
     getCharacters();
     _checkTutorial();
-    _requestStoragePermission(); // 🔹 Request permission here
   }
 
   Future<bool> _onWillPop() async {

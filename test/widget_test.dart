@@ -5,6 +5,10 @@ import 'package:ai_girlfriend/screens/LoginScreen.dart';
 import 'package:ai_girlfriend/screens/RegisterScreen.dart';
 import 'package:ai_girlfriend/screens/EmailVerificationScreen.dart';
 import 'package:ai_girlfriend/widgets/AdRewardDialog.dart';
+import 'package:ai_girlfriend/widgets/ReferralShareDialog.dart';
+import 'package:ai_girlfriend/entity/PlayStoreConfig.dart';
+import 'package:ai_girlfriend/api/PlayStoreApi.dart';
+import 'package:ai_girlfriend/widgets/payment/recharge_screen.dart';
 
 void main() {
   group('User Model Tests', () {
@@ -108,6 +112,7 @@ void main() {
       expect(find.text("Email"), findsOneWidget);
       expect(find.text("Password"), findsOneWidget);
       expect(find.text("Confirm Password"), findsOneWidget);
+      expect(find.textContaining("Referral Code"), findsOneWidget);
       expect(find.widgetWithText(ElevatedButton, "Register 💫"), findsOneWidget);
     });
 
@@ -222,6 +227,145 @@ void main() {
 
       // Verify timer countdown text initially shows
       expect(find.textContaining("Reward in"), findsOneWidget);
+    });
+  });
+
+  group('Referral & Network Loop Tests', () {
+    test('User.fromJson parses referral fields correctly', () {
+      final json = {
+        '_id': '12345',
+        'username': 'Rahul',
+        'password': 'hashedpassword',
+        'creditBalance': 15.0,
+        'createdAt': '2025-01-01T00:00:00.000Z',
+        'updatedAt': '2025-01-02T00:00:00.000Z',
+        '__v': 0,
+        'paymentProcessing': false,
+        'referralCode': 'REF99AA',
+        'referralCount': 3,
+        'totalReferralCreditsEarned': 15.0,
+      };
+
+      final user = User.fromJson(json);
+      expect(user.referralCode, 'REF99AA');
+      expect(user.referralCount, 3);
+      expect(user.totalReferralCreditsEarned, 15.0);
+    });
+
+    test('ReferralInfo.fromJson parses dashboard and friend list correctly', () {
+      final json = {
+        'referralCode': 'REF88BB',
+        'referralLink': 'https://arikil.ai/invite?ref=REF88BB',
+        'creditBalance': 20.0,
+        'referralCount': 2,
+        'totalReferralCreditsEarned': 10.0,
+        'rewardPerReferral': 5.0,
+        'inviteeBonus': 5.0,
+        'dailyShareBonus': 1.0,
+        'canClaimDailyShare': true,
+        'nextShareClaimAt': null,
+        'recentReferrals': [
+          {
+            'username': 'Maya',
+            'isVerified': true,
+            'joinedAt': '2025-01-01T00:00:00.000Z',
+            'creditsEarned': 5.0,
+          },
+          {
+            'username': 'Arjun',
+            'isVerified': false,
+            'joinedAt': '2025-01-02T00:00:00.000Z',
+            'creditsEarned': 0.0,
+          }
+        ],
+      };
+
+      final info = ReferralInfo.fromJson(json);
+      expect(info.referralCode, 'REF88BB');
+      expect(info.referralLink, 'https://arikil.ai/invite?ref=REF88BB');
+      expect(info.referralCount, 2);
+      expect(info.totalReferralCreditsEarned, 10.0);
+      expect(info.rewardPerReferral, 5.0);
+      expect(info.canClaimDailyShare, isTrue);
+      expect(info.recentReferrals.length, 2);
+      expect(info.recentReferrals[0].username, 'Maya');
+      expect(info.recentReferrals[0].isVerified, isTrue);
+      expect(info.recentReferrals[0].creditsEarned, 5.0);
+    });
+
+    testWidgets('renders ReferralShareDialog header and loading/modal elements', (WidgetTester tester) async {
+      tester.view.physicalSize = const Size(800, 1200);
+      tester.view.devicePixelRatio = 1.0;
+      addTearDown(tester.view.resetPhysicalSize);
+
+      await tester.pumpWidget(
+        const MaterialApp(
+          home: Scaffold(
+            body: ReferralShareDialog(),
+          ),
+        ),
+      );
+
+      // Verify header and subtitle
+      expect(find.text("Invite & Earn Credits"), findsOneWidget);
+      expect(find.text("Two-way viral network rewards"), findsOneWidget);
+      expect(find.byIcon(Icons.share_outlined), findsOneWidget);
+    });
+  });
+
+  group('Play Store Payments Tests', () {
+    test('PlayStoreConfig maps plans to valid Google Play in-app product IDs', () {
+      expect(PlayStoreConfig.getProductId("39"), "credits_50");
+      expect(PlayStoreConfig.getProductId("99"), "credits_100");
+      expect(PlayStoreConfig.getProductId("199"), "credits_200");
+      expect(PlayStoreConfig.hasProductId("39"), isTrue);
+      expect(PlayStoreConfig.hasProductId("9999"), isFalse);
+
+      expect(PlayStoreConfig.productCredits["credits_50"], 50);
+      expect(PlayStoreConfig.productCredits["credits_100"], 100);
+      expect(PlayStoreConfig.productCredits["credits_200"], 200);
+    });
+
+    test('PlayStoreVerifyResponse parses backend verification response', () {
+      final json = {
+        'success': true,
+        'message': 'Successfully purchased 50 Credits Pack! +50 credits added.',
+        'creditBalance': 60.0,
+        'creditsAdded': 50.0,
+        'paymentId': 'pay_12345',
+        'orderId': 'GPA.1234-5678-9012',
+      };
+
+      final response = PlayStoreVerifyResponse.fromJson(json);
+      expect(response.isSuccess, isTrue);
+      expect(response.creditBalance, 60.0);
+      expect(response.creditsAdded, 50.0);
+      expect(response.paymentId, 'pay_12345');
+      expect(response.orderId, 'GPA.1234-5678-9012');
+    });
+
+    testWidgets('renders RechargeScreen with credit packs and Play Store Buy buttons', (WidgetTester tester) async {
+      tester.view.physicalSize = const Size(800, 1200);
+      tester.view.devicePixelRatio = 1.0;
+      addTearDown(tester.view.resetPhysicalSize);
+
+      await tester.pumpWidget(
+        MaterialApp(
+          home: RechargeScreen(
+            username: "Rahul",
+            onRecharge: (_) {},
+          ),
+        ),
+      );
+
+      // Verify header and packs
+      expect(find.text("Recharge Credits"), findsOneWidget);
+      expect(find.text("50 Credits"), findsOneWidget);
+      expect(find.text("100 Credits"), findsOneWidget);
+      expect(find.text("200 Credits"), findsOneWidget);
+      expect(find.text("Watch Ads for Credits"), findsOneWidget);
+      expect(find.text("Invite Friends"), findsOneWidget);
+      expect(find.widgetWithText(ElevatedButton, "Buy"), findsNWidgets(3));
     });
   });
 }

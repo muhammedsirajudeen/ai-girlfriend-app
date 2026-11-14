@@ -1,7 +1,7 @@
-import 'package:ai_girlfriend/api/DodoPaymentsApi.dart';
-import 'package:ai_girlfriend/entity/dodo_payments_config.dart';
-import 'package:ai_girlfriend/services/dodo_payments_launcher.dart';
+import 'package:ai_girlfriend/entity/PlayStoreConfig.dart';
+import 'package:ai_girlfriend/services/PlayStoreService.dart';
 import 'package:ai_girlfriend/widgets/AdRewardDialog.dart';
+import 'package:ai_girlfriend/widgets/ReferralShareDialog.dart';
 import 'package:flutter/material.dart';
 
 class RechargeScreen extends StatelessWidget {
@@ -14,11 +14,10 @@ class RechargeScreen extends StatelessWidget {
     required this.onRecharge,
   });
 
-  Future<void> _launchDodoPayments(BuildContext context, String amount) async {
+  Future<void> _launchPlayStorePurchase(BuildContext context, String amount) async {
     try {
-      // Get product ID for the amount
-      final productId = DodoPaymentsConfig.getProductId(amount);
-      
+      final productId = PlayStoreConfig.getProductId(amount);
+
       if (productId == null) {
         if (context.mounted) {
           ScaffoldMessenger.of(context).showSnackBar(
@@ -32,49 +31,32 @@ class RechargeScreen extends StatelessWidget {
         return;
       }
 
-      // Show loading indicator
-      if (context.mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          const SnackBar(
-            content: Text("🔄 Creating checkout session..."),
-            backgroundColor: Colors.blue,
-            behavior: SnackBarBehavior.floating,
-            duration: Duration(seconds: 2),
-          ),
-        );
-      }
-
-      // Create checkout session via backend API
-      final dodoApi = DodoPaymentsApi();
-      final checkoutSession = await dodoApi.createCheckoutSession(
-        productId: productId,
-        username: username.isNotEmpty ? username : null,
+      await PlayStoreService().buyProduct(
+        context,
+        productId,
+        onPurchased: (newBalance) {
+          if (context.mounted) {
+            ScaffoldMessenger.of(context).showSnackBar(
+              SnackBar(
+                content: Text("🎉 Recharge successful! New balance: ${newBalance.toStringAsFixed(2)} credits"),
+                backgroundColor: Colors.green,
+                behavior: SnackBarBehavior.floating,
+              ),
+            );
+          }
+        },
+        onError: (err) {
+          if (context.mounted) {
+            ScaffoldMessenger.of(context).showSnackBar(
+              SnackBar(
+                content: Text("❌ Payment error: $err"),
+                backgroundColor: Colors.red,
+                behavior: SnackBarBehavior.floating,
+              ),
+            );
+          }
+        },
       );
-
-      // Launch checkout URL
-      final result = await DodoPaymentsLauncher.launchCheckout(
-        checkoutSession.checkoutUrl,
-      );
-
-      if (context.mounted) {
-        if (result == DodoPaymentResult.success) {
-          ScaffoldMessenger.of(context).showSnackBar(
-            const SnackBar(
-              content: Text("🚀 Opening payment page..."),
-              backgroundColor: Colors.pinkAccent,
-              behavior: SnackBarBehavior.floating,
-            ),
-          );
-        } else {
-          ScaffoldMessenger.of(context).showSnackBar(
-            const SnackBar(
-              content: Text("❌ Failed to open payment page"),
-              backgroundColor: Colors.red,
-              behavior: SnackBarBehavior.floating,
-            ),
-          );
-        }
-      }
     } catch (e) {
       if (context.mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
@@ -91,7 +73,6 @@ class RechargeScreen extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final screenWidth = MediaQuery.of(context).size.width;
-    final screenHeight = MediaQuery.of(context).size.height;
     final isSmallScreen = screenWidth < 400;
     final isTablet = screenWidth > 600;
 
@@ -271,12 +252,15 @@ class RechargeScreen extends StatelessWidget {
                         children: [
                           Row(
                             children: [
-                              const Text(
-                                "Watch Ads for Credits",
-                                style: TextStyle(
-                                  color: Colors.white,
-                                  fontWeight: FontWeight.bold,
-                                  fontSize: 15,
+                              const Flexible(
+                                child: Text(
+                                  "Watch Ads for Credits",
+                                  style: TextStyle(
+                                    color: Colors.white,
+                                    fontWeight: FontWeight.bold,
+                                    fontSize: 15,
+                                  ),
+                                  overflow: TextOverflow.ellipsis,
                                 ),
                               ),
                               const SizedBox(width: 8),
@@ -337,6 +321,115 @@ class RechargeScreen extends StatelessWidget {
                           color: Colors.white,
                           fontWeight: FontWeight.bold,
                           fontSize: 13,
+                        ),
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+
+              // Invite & Earn Referral Loop Card
+              Container(
+                width: double.infinity,
+                constraints: BoxConstraints(
+                  maxWidth: isTablet ? 600 : double.infinity,
+                ),
+                margin: EdgeInsets.only(bottom: isTablet ? 20 : 16),
+                padding: EdgeInsets.all(isTablet ? 20 : 16),
+                decoration: BoxDecoration(
+                  gradient: LinearGradient(
+                    colors: [
+                      const Color(0xFF00BCD4).withValues(alpha: 0.2),
+                      const Color(0xFF142028),
+                    ],
+                    begin: Alignment.topLeft,
+                    end: Alignment.bottomRight,
+                  ),
+                  borderRadius: BorderRadius.circular(20),
+                  border: Border.all(
+                    color: const Color(0xFF00BCD4).withValues(alpha: 0.5),
+                    width: 1.5,
+                  ),
+                ),
+                child: Row(
+                  children: [
+                    Container(
+                      padding: const EdgeInsets.all(12),
+                      decoration: BoxDecoration(
+                        color: const Color(0xFF00BCD4).withValues(alpha: 0.2),
+                        shape: BoxShape.circle,
+                      ),
+                      child: const Icon(
+                        Icons.share_outlined,
+                        color: Color(0xFF00BCD4),
+                        size: 32,
+                      ),
+                    ),
+                    const SizedBox(width: 14),
+                    Expanded(
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Row(
+                            children: [
+                              const Flexible(
+                                child: Text(
+                                  "Invite Friends",
+                                  style: TextStyle(
+                                    color: Colors.white,
+                                    fontWeight: FontWeight.bold,
+                                    fontSize: 15,
+                                  ),
+                                  overflow: TextOverflow.ellipsis,
+                                ),
+                              ),
+                              const SizedBox(width: 8),
+                              Container(
+                                padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
+                                decoration: BoxDecoration(
+                                  color: const Color(0xFF00BCD4),
+                                  borderRadius: BorderRadius.circular(6),
+                                ),
+                                child: const Text(
+                                  "+5 BONUS",
+                                  style: TextStyle(
+                                    color: Colors.black,
+                                    fontSize: 10,
+                                    fontWeight: FontWeight.bold,
+                                  ),
+                                ),
+                              ),
+                            ],
+                          ),
+                          const SizedBox(height: 4),
+                          const Text(
+                            "Get +5 credits per friend who joins! They get +5 too.",
+                            style: TextStyle(
+                              color: Colors.white70,
+                              fontSize: 12,
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
+                    const SizedBox(width: 8),
+                    ElevatedButton(
+                      style: ElevatedButton.styleFrom(
+                        backgroundColor: const Color(0xFF00BCD4),
+                        foregroundColor: Colors.black,
+                        padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
+                        shape: RoundedRectangleBorder(
+                          borderRadius: BorderRadius.circular(16),
+                        ),
+                      ),
+                      onPressed: () {
+                        ReferralShareDialog.show(context);
+                      },
+                      child: const Text(
+                        "Invite 🎁",
+                        style: TextStyle(
+                          color: Colors.black,
+                          fontWeight: FontWeight.bold,
                         ),
                       ),
                     ),
@@ -595,7 +688,7 @@ class RechargeScreen extends StatelessWidget {
                                           left: isTablet ? 20 : 16,
                                         ),
                                         child: ElevatedButton(
-                                          onPressed: () => _launchDodoPayments(
+                                          onPressed: () => _launchPlayStorePurchase(
                                             context,
                                             pack["amount"],
                                           ),

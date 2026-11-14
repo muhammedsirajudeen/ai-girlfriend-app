@@ -1,11 +1,13 @@
 // app/api/auth/register/route.ts
 import { NextRequest, NextResponse } from "next/server";
 import crypto from "crypto";
+import mongoose from "mongoose";
 import User from "@/models/User";
 import OtpVerification from "@/models/OtpVerification";
 import { hashPassword } from "@/helper/bcrypt-helper";
 import { withLoggingAndErrorHandling } from "@/decorator/dbDecorator";
 import { sendOtpEmail } from "@/helper/mail-helper";
+import { generateUniqueReferralCode } from "@/helper/referral-helper";
 
 const EMAIL_REGEX = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 
@@ -16,7 +18,7 @@ function escapeRegex(text: string): string {
 async function registerHandler(req: NextRequest) {
     try {
         const body = await req.json();
-        const { username, email, password } = body;
+        const { username, email, password, referralCode } = body;
 
         // 1. Validate required fields
         if (!username || typeof username !== "string" || !username.trim()) {
@@ -31,6 +33,28 @@ async function registerHandler(req: NextRequest) {
 
         const trimmedUsername = username.trim();
         const normalizedEmail = email.trim().toLowerCase();
+
+        // Check referral code if provided
+        let referrerUser = null;
+        if (referralCode && typeof referralCode === "string" && referralCode.trim()) {
+            const cleanCode = referralCode.trim().toUpperCase();
+            referrerUser = await User.findOne({ referralCode: cleanCode });
+            if (!referrerUser) {
+                return NextResponse.json(
+                    { message: "Invalid referral code. Please check and try again." },
+                    { status: 400 }
+                );
+            }
+            if (
+                referrerUser.email === normalizedEmail ||
+                referrerUser.username.toLowerCase() === trimmedUsername.toLowerCase()
+            ) {
+                return NextResponse.json(
+                    { message: "You cannot use your own referral code" },
+                    { status: 400 }
+                );
+            }
+        }
 
         // 2. Validate email format
         if (!EMAIL_REGEX.test(normalizedEmail)) {
@@ -73,11 +97,14 @@ async function registerHandler(req: NextRequest) {
         const hashedPassword = await hashPassword(password);
 
         // 7. Create or update unverified user record
+        const newUserReferralCode = await generateUniqueReferralCode();
         let user = existingEmailUser;
         if (user) {
             user.username = trimmedUsername;
             user.password = hashedPassword;
             user.isEmailVerified = false;
+            if (referrerUser) user.referredBy = referrerUser._id as mongoose.Types.ObjectId;
+            if (!user.referralCode) user.referralCode = newUserReferralCode;
             await user.save();
         } else {
             user = await User.create({
@@ -85,6 +112,8 @@ async function registerHandler(req: NextRequest) {
                 email: normalizedEmail,
                 password: hashedPassword,
                 isEmailVerified: false,
+                referralCode: newUserReferralCode,
+                referredBy: referrerUser ? (referrerUser._id as mongoose.Types.ObjectId) : null,
             });
         }
 

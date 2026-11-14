@@ -3,6 +3,7 @@ import 'package:ai_girlfriend/screens/HomeScreen.dart';
 import 'package:ai_girlfriend/screens/ProfileScreen.dart';
 import 'package:ai_girlfriend/services/StorageService.dart';
 import 'package:ai_girlfriend/widgets/AdRewardDialog.dart';
+import 'package:ai_girlfriend/widgets/ReferralShareDialog.dart';
 import 'package:flutter/material.dart';
 
 class ChatScreen extends StatefulWidget {
@@ -245,6 +246,21 @@ class _ChatScreenState extends State<ChatScreen> with TickerProviderStateMixin {
                   );
                 },
               );
+            },
+          ),
+          ElevatedButton.icon(
+            style: ElevatedButton.styleFrom(
+              backgroundColor: const Color(0xFF00BCD4),
+              foregroundColor: Colors.black,
+              shape: RoundedRectangleBorder(
+                borderRadius: BorderRadius.circular(12),
+              ),
+            ),
+            icon: const Icon(Icons.share, size: 18),
+            label: const Text("Invite (+5)"),
+            onPressed: () {
+              Navigator.pop(context);
+              ReferralShareDialog.show(context);
             },
           ),
           ElevatedButton(

@@ -5,6 +5,7 @@ import 'package:ai_girlfriend/screens/ProfileScreen.dart';
 import 'package:ai_girlfriend/widgets/AddNewCharacter.dart';
 import 'package:ai_girlfriend/widgets/AdRewardDialog.dart';
 import 'package:ai_girlfriend/widgets/CharacterAvatarItem.dart';
+import 'package:ai_girlfriend/widgets/ReferralShareDialog.dart';
 import 'package:ai_girlfriend/widgets/UtilityWidgets.dart';
 import 'package:flutter/material.dart';
 import 'package:dotted_border/dotted_border.dart';
@@ -93,6 +94,21 @@ class CharacterAvatarList extends StatelessWidget {
                   onUpdated();
                 },
               );
+            },
+          ),
+          ElevatedButton.icon(
+            style: ElevatedButton.styleFrom(
+              backgroundColor: const Color(0xFF00BCD4),
+              foregroundColor: Colors.black,
+              shape: RoundedRectangleBorder(
+                borderRadius: BorderRadius.circular(12),
+              ),
+            ),
+            icon: const Icon(Icons.share, size: 18),
+            label: const Text("Invite (+5)"),
+            onPressed: () {
+              Navigator.pop(context);
+              ReferralShareDialog.show(context, onCreditsUpdated: onUpdated);
             },
           ),
           ElevatedButton(

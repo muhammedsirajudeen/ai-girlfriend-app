@@ -7,6 +7,11 @@ export interface IUser {
     password: string;
     creditBalance: number;
     paymentProcessing: boolean;
+    referralCode?: string;
+    referredBy?: mongoose.Types.ObjectId;
+    referralCount?: number;
+    totalReferralCreditsEarned?: number;
+    lastShareRewardAt?: Date;
 }
 
 // extend mongoose Document to include timestamps too
@@ -48,6 +53,30 @@ const userSchema = new mongoose.Schema<IUserDocument>(
         paymentProcessing: {
             type: Boolean,
             default: false,
+        },
+        referralCode: {
+            type: String,
+            unique: true,
+            sparse: true,
+            trim: true,
+            uppercase: true,
+            index: true,
+        },
+        referredBy: {
+            type: mongoose.Schema.Types.ObjectId,
+            ref: "User",
+            default: null,
+        },
+        referralCount: {
+            type: Number,
+            default: 0,
+        },
+        totalReferralCreditsEarned: {
+            type: Number,
+            default: 0,
+        },
+        lastShareRewardAt: {
+            type: Date,
         },
     },
     { timestamps: true }

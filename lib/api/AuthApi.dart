@@ -14,6 +14,9 @@ class User {
   final DateTime updatedAt;
   final bool paymentProcessing;
   final int v;
+  final String? referralCode;
+  final int referralCount;
+  final double totalReferralCreditsEarned;
 
   User({
     required this.id,
@@ -26,6 +29,9 @@ class User {
     required this.updatedAt,
     required this.v,
     required this.paymentProcessing,
+    this.referralCode,
+    this.referralCount = 0,
+    this.totalReferralCreditsEarned = 0.0,
   });
 
   factory User.fromJson(Map<String, dynamic> json) {
@@ -44,6 +50,10 @@ class User {
           : DateTime.now(),
       v: (json['__v'] as int?) ?? 0,
       paymentProcessing: (json['paymentProcessing'] as bool?) ?? false,
+      referralCode: json['referralCode'] as String?,
+      referralCount: (json['referralCount'] as num?)?.toInt() ?? 0,
+      totalReferralCreditsEarned:
+          (json['totalReferralCreditsEarned'] as num?)?.toDouble() ?? 0.0,
     );
   }
 
@@ -59,7 +69,85 @@ class User {
       'updatedAt': updatedAt.toIso8601String(),
       '__v': v,
       'paymentProcessing': paymentProcessing,
+      if (referralCode != null) 'referralCode': referralCode,
+      'referralCount': referralCount,
+      'totalReferralCreditsEarned': totalReferralCreditsEarned,
     };
+  }
+}
+
+class ReferralInfo {
+  final String referralCode;
+  final String referralLink;
+  final double creditBalance;
+  final int referralCount;
+  final double totalReferralCreditsEarned;
+  final double rewardPerReferral;
+  final double inviteeBonus;
+  final double dailyShareBonus;
+  final bool canClaimDailyShare;
+  final DateTime? nextShareClaimAt;
+  final List<ReferredFriend> recentReferrals;
+
+  ReferralInfo({
+    required this.referralCode,
+    required this.referralLink,
+    required this.creditBalance,
+    required this.referralCount,
+    required this.totalReferralCreditsEarned,
+    required this.rewardPerReferral,
+    required this.inviteeBonus,
+    required this.dailyShareBonus,
+    required this.canClaimDailyShare,
+    this.nextShareClaimAt,
+    this.recentReferrals = const [],
+  });
+
+  factory ReferralInfo.fromJson(Map<String, dynamic> json) {
+    return ReferralInfo(
+      referralCode: json['referralCode'] as String? ?? '',
+      referralLink: json['referralLink'] as String? ?? '',
+      creditBalance: (json['creditBalance'] as num?)?.toDouble() ?? 0.0,
+      referralCount: (json['referralCount'] as num?)?.toInt() ?? 0,
+      totalReferralCreditsEarned:
+          (json['totalReferralCreditsEarned'] as num?)?.toDouble() ?? 0.0,
+      rewardPerReferral: (json['rewardPerReferral'] as num?)?.toDouble() ?? 5.0,
+      inviteeBonus: (json['inviteeBonus'] as num?)?.toDouble() ?? 5.0,
+      dailyShareBonus: (json['dailyShareBonus'] as num?)?.toDouble() ?? 1.0,
+      canClaimDailyShare: json['canClaimDailyShare'] as bool? ?? true,
+      nextShareClaimAt: json['nextShareClaimAt'] != null
+          ? DateTime.tryParse(json['nextShareClaimAt'] as String)
+          : null,
+      recentReferrals: (json['recentReferrals'] as List<dynamic>?)
+              ?.map((item) => ReferredFriend.fromJson(item as Map<String, dynamic>))
+              .toList() ??
+          [],
+    );
+  }
+}
+
+class ReferredFriend {
+  final String username;
+  final bool isVerified;
+  final DateTime? joinedAt;
+  final double creditsEarned;
+
+  ReferredFriend({
+    required this.username,
+    required this.isVerified,
+    this.joinedAt,
+    required this.creditsEarned,
+  });
+
+  factory ReferredFriend.fromJson(Map<String, dynamic> json) {
+    return ReferredFriend(
+      username: json['username'] as String? ?? 'Friend',
+      isVerified: json['isVerified'] as bool? ?? false,
+      joinedAt: json['joinedAt'] != null
+          ? DateTime.tryParse(json['joinedAt'] as String)
+          : null,
+      creditsEarned: (json['creditsEarned'] as num?)?.toDouble() ?? 0.0,
+    );
   }
 }
 
@@ -202,13 +290,20 @@ class RegistrationApis {
     required String username,
     required String email,
     required String password,
+    String? referralCode,
   }) async {
     try {
-      final data = json.encode({
+      final payload = <String, dynamic>{
         "username": username.trim(),
         "email": email.trim(),
         "password": password,
-      });
+      };
+
+      if (referralCode != null && referralCode.trim().isNotEmpty) {
+        payload["referralCode"] = referralCode.trim().toUpperCase();
+      }
+
+      final data = json.encode(payload);
 
       final response = await ApiClient.dio.post(
         '/auth/register',
@@ -537,6 +632,81 @@ class RegistrationApis {
       }
     } catch (e) {
       print("❌ Error claiming ad reward: $e");
+      return null;
+    }
+  }
+
+  /// Fetches referral details, link, stats, and referred friends
+  Future<ReferralInfo?> getReferralInfo() async {
+    try {
+      final token = await TokenStorage.getToken();
+      if (token == null) {
+        print("⚠️ No token found.");
+        return null;
+      }
+
+      final response = await ApiClient.dio.get(
+        '/user/referral',
+        options: Options(
+          headers: {
+            'Content-Type': 'application/json',
+            'Authorization': 'Bearer $token',
+          },
+        ),
+      );
+
+      if (response.statusCode == 200 && response.data is Map<String, dynamic>) {
+        return ReferralInfo.fromJson(response.data as Map<String, dynamic>);
+      }
+      return null;
+    } catch (e) {
+      print("❌ Error fetching referral info: $e");
+      return null;
+    }
+  }
+
+  /// Claims the daily +1 share reward (limited to once per 24 hours)
+  Future<Map<String, dynamic>?> claimDailyShareReward() async {
+    try {
+      final token = await TokenStorage.getToken();
+      if (token == null) {
+        print("⚠️ No token found.");
+        return null;
+      }
+
+      final response = await ApiClient.dio.post(
+        '/user/referral/claim-share',
+        options: Options(
+          headers: {
+            'Content-Type': 'application/json',
+            'Authorization': 'Bearer $token',
+          },
+        ),
+      );
+
+      if (response.statusCode == 200 && response.data is Map<String, dynamic>) {
+        return {
+          'success': true,
+          'creditBalance': (response.data['creditBalance'] as num?)?.toDouble() ?? 0.0,
+          'creditsEarned': (response.data['creditsEarned'] as num?)?.toDouble() ?? 1.0,
+          'message': response.data['message'] as String? ?? "Shared successfully! +1 Credit added.",
+          'nextShareClaimAt': response.data['nextShareClaimAt'] as String?,
+        };
+      }
+      return null;
+    } catch (e) {
+      if (e is DioException && e.response?.statusCode == 429) {
+        final data = e.response?.data;
+        return {
+          'success': false,
+          'cooldown': true,
+          'message': data is Map<String, dynamic>
+              ? (data['message'] as String? ?? "Daily share reward already claimed.")
+              : "Daily share reward already claimed.",
+          'nextShareClaimAt': data is Map<String, dynamic> ? data['nextShareClaimAt'] : null,
+        };
+      }
+      print("❌ Error claiming daily share reward: $e");
       return null;
     }
   }
