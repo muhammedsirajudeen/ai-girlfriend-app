@@ -6,7 +6,9 @@ import 'package:ai_girlfriend/widgets/TutorialModal.dart';
 import 'package:ai_girlfriend/widgets/UtilityWidgets.dart';
 import 'package:flutter/material.dart';
 import 'package:ai_girlfriend/components/CustomNavbar.dart';
+import 'package:ai_girlfriend/screens/ForceUpdateScreen.dart';
 import 'package:ai_girlfriend/screens/ProfileScreen.dart';
+import 'package:ai_girlfriend/services/AppUpdateService.dart';
 
 class HomeScreen extends StatefulWidget {
   const HomeScreen({super.key});
@@ -15,7 +17,7 @@ class HomeScreen extends StatefulWidget {
   State<HomeScreen> createState() => _HomeScreenState();
 }
 
-class _HomeScreenState extends State<HomeScreen> {
+class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
   int _currentIndex = 0;
   final _CharacterApi = CharacterApi();
   List<Character> _characters = [];
@@ -65,8 +67,34 @@ class _HomeScreenState extends State<HomeScreen> {
   @override
   void initState() {
     super.initState();
+    WidgetsBinding.instance.addObserver(this);
     getCharacters();
     _checkTutorial();
+    _checkAppUpdate();
+  }
+
+  @override
+  void dispose() {
+    WidgetsBinding.instance.removeObserver(this);
+    super.dispose();
+  }
+
+  @override
+  void didChangeAppLifecycleState(AppLifecycleState state) {
+    if (state == AppLifecycleState.resumed) {
+      _checkAppUpdate();
+    }
+  }
+
+  Future<void> _checkAppUpdate() async {
+    final updateRequired = await AppUpdateService.instance.checkForImmediateUpdate();
+    if (updateRequired && mounted) {
+      Navigator.pushAndRemoveUntil(
+        context,
+        MaterialPageRoute(builder: (_) => const ForceUpdateScreen()),
+        (route) => false,
+      );
+    }
   }
 
   Future<bool> _onWillPop() async {

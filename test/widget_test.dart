@@ -10,6 +10,9 @@ import 'package:ai_girlfriend/entity/PlayStoreConfig.dart';
 import 'package:ai_girlfriend/api/PlayStoreApi.dart';
 import 'package:ai_girlfriend/widgets/payment/recharge_screen.dart';
 import 'package:ai_girlfriend/services/AdMobService.dart';
+import 'package:ai_girlfriend/services/AppUpdateService.dart';
+import 'package:ai_girlfriend/screens/ForceUpdateScreen.dart';
+import 'package:ai_girlfriend/services/ShorebirdService.dart';
 
 void main() {
   group('User Model Tests', () {
@@ -383,6 +386,59 @@ void main() {
       expect(find.text("Watch Ads for Credits"), findsOneWidget);
       expect(find.text("Invite Friends"), findsOneWidget);
       expect(find.widgetWithText(ElevatedButton, "Buy"), findsNWidgets(3));
+    });
+  });
+
+  group('In-App Force Update Tests', () {
+    test('AppUpdateService holds correct package and Play Store URLs', () {
+      expect(AppUpdateService.packageName, "com.ciltriq.arikil");
+      expect(AppUpdateService.playStoreMarketUrl, "market://details?id=com.ciltriq.arikil");
+      expect(AppUpdateService.playStoreWebUrl, "https://play.google.com/store/apps/details?id=com.ciltriq.arikil");
+
+      AppUpdateService.forceUpdateForTesting = false;
+      expect(AppUpdateService.instance.isUpdateRequired, false);
+
+      AppUpdateService.forceUpdateForTesting = true;
+      expect(AppUpdateService.instance.isUpdateRequired, true);
+
+      AppUpdateService.forceUpdateForTesting = false;
+    });
+
+    testWidgets('renders ForceUpdateScreen with mandatory update badge and buttons', (WidgetTester tester) async {
+      tester.view.physicalSize = const Size(800, 1200);
+      tester.view.devicePixelRatio = 1.0;
+      addTearDown(tester.view.resetPhysicalSize);
+
+      await tester.pumpWidget(
+        const MaterialApp(
+          home: ForceUpdateScreen(),
+        ),
+      );
+
+      // Verify UI elements
+      expect(find.text("MANDATORY UPDATE"), findsOneWidget);
+      expect(find.text("Update Required"), findsOneWidget);
+      expect(find.textContaining("A new version of Arikil is available"), findsOneWidget);
+      expect(find.text("Update Now"), findsOneWidget);
+      expect(find.text("Open in Google Play Store"), findsOneWidget);
+
+      // Verify non-dismissible PopScope
+      final popScopeFinder = find.byWidgetPredicate((widget) => widget is PopScope);
+      expect(popScopeFinder, findsOneWidget);
+      final popScope = tester.widget<PopScope>(popScopeFinder);
+      expect(popScope.canPop, false);
+    });
+  });
+
+  group('Shorebird Code Push Tests', () {
+    test('ShorebirdService initializes and handles non-shorebird environments safely', () async {
+      expect(ShorebirdService.instance.isAvailable, false);
+
+      final patchNumber = await ShorebirdService.instance.getCurrentPatchNumber();
+      expect(patchNumber, isNull);
+
+      final downloaded = await ShorebirdService.instance.checkForAndDownloadPatch();
+      expect(downloaded, false);
     });
   });
 }

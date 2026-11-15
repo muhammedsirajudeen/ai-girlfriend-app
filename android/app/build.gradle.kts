@@ -48,6 +48,15 @@ android {
             signingConfig = signingConfigs.getByName("release")
         }
     }
+
+    packaging {
+        resources {
+            excludes += "/META-INF/{AL2.0,LGPL2.1}"
+            pickFirsts += "kotlin-tooling-metadata.json"
+            pickFirsts += "META-INF/kotlin-tooling-metadata.json"
+            pickFirsts += "META-INF/kotlin-project-structure-metadata.json"
+        }
+    }
 }
 
 flutter {

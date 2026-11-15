@@ -1,6 +1,9 @@
 import 'package:ai_girlfriend/api/AuthApi.dart';
+import 'package:ai_girlfriend/screens/ForceUpdateScreen.dart';
 import 'package:ai_girlfriend/screens/HomeScreen.dart';
 import 'package:ai_girlfriend/screens/LoginScreen.dart';
+import 'package:ai_girlfriend/services/AppUpdateService.dart';
+import 'package:ai_girlfriend/services/ShorebirdService.dart';
 import 'package:flutter/material.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
@@ -28,6 +31,7 @@ class _GetStartedScreenState extends State<GetStartedScreen>
     super.initState();
     _setupAnimations();
     _checkFirstLaunchAndToken();
+    ShorebirdService.instance.checkForAndDownloadPatch();
 
     // Pre-cache images safely after first frame
     WidgetsBinding.instance.addPostFrameCallback((_) {
@@ -70,6 +74,16 @@ class _GetStartedScreenState extends State<GetStartedScreen>
   }
 
   Future<void> _checkFirstLaunchAndToken() async {
+    // Check for mandatory in-app update before proceeding
+    final isUpdateRequired = await AppUpdateService.instance.checkForImmediateUpdate();
+    if (isUpdateRequired && mounted) {
+      Navigator.pushReplacement(
+        context,
+        MaterialPageRoute(builder: (_) => const ForceUpdateScreen()),
+      );
+      return;
+    }
+
     final prefs = await SharedPreferences.getInstance();
     final seenGetStarted = prefs.getBool("seenGetStarted") ?? false;
 

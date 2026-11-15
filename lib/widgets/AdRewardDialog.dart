@@ -1,5 +1,6 @@
 import 'dart:async';
 import 'package:ai_girlfriend/api/AuthApi.dart';
+import 'package:ai_girlfriend/constants/ui_constants.dart';
 import 'package:ai_girlfriend/services/AdMobService.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
@@ -33,37 +34,9 @@ class _AdRewardDialogState extends State<AdRewardDialog> with SingleTickerProvid
   double? _latestBalance;
   String? _errorMessage;
 
-  // Sponsor themes to vary the preview card
-  final List<Map<String, dynamic>> _sampleAds = [
-    {
-      "title": "Arikil AI Premium",
-      "subtitle": "Unlock unlimited fast chats and exclusive personalities!",
-      "icon": Icons.favorite,
-      "tag": "Featured Partner",
-      "color": Color(0xFFE91E63),
-    },
-    {
-      "title": "Smart Chat Pro",
-      "subtitle": "Advanced AI conversation with natural local voice tones.",
-      "icon": Icons.auto_awesome,
-      "tag": "Sponsored App",
-      "color": Color(0xFF9C27B0),
-    },
-    {
-      "title": "Kerala Connect",
-      "subtitle": "Discover the most vibrant communities and cultural events.",
-      "icon": Icons.explore,
-      "tag": "Trending Now",
-      "color": Color(0xFF00BCD4),
-    },
-  ];
-
-  int _adIndex = 0;
-
   @override
   void initState() {
     super.initState();
-    _adIndex = _sessionAdsWatched % _sampleAds.length;
     // Preload Google AdMob Rewarded Ad in the background without auto-playing
     AdMobService.instance.loadRewardedAd();
   }
@@ -98,7 +71,6 @@ class _AdRewardDialogState extends State<AdRewardDialog> with SingleTickerProvid
             _sessionAdsWatched++;
             _sessionCreditsEarned += earned;
             _latestBalance = newBalance;
-            _adIndex = _sessionAdsWatched % _sampleAds.length;
           });
 
           widget.onRewardEarned?.call(newBalance);
@@ -120,7 +92,8 @@ class _AdRewardDialogState extends State<AdRewardDialog> with SingleTickerProvid
         if (mounted) {
           setState(() {
             _isLoadingGoogleAd = false;
-            _errorMessage = "Google Ad: $error\n(Tip: If using the new ad unit, AdMob may take up to an hour to start serving. Toggle to Sample Unit below to test immediately!)";
+            _errorMessage = "The video could not be loaded. Please try again.";
+            debugPrint("Rewarded ad failed: $error");
           });
         }
       },
@@ -134,309 +107,154 @@ class _AdRewardDialogState extends State<AdRewardDialog> with SingleTickerProvid
 
   @override
   Widget build(BuildContext context) {
-    final currentAd = _sampleAds[_adIndex];
+    final busy = _isLoadingGoogleAd || _isClaiming;
 
     return Dialog(
       backgroundColor: Colors.transparent,
-      insetPadding: const EdgeInsets.symmetric(horizontal: 20, vertical: 24),
+      insetPadding: const EdgeInsets.symmetric(horizontal: 24, vertical: 24),
       child: Container(
         constraints: const BoxConstraints(maxWidth: 420),
         decoration: BoxDecoration(
-          color: const Color(0xFF141414),
-          borderRadius: BorderRadius.circular(24),
-          border: Border.all(color: Colors.pinkAccent.withValues(alpha: 0.3), width: 1.5),
-          boxShadow: [
-            BoxShadow(
-              color: Colors.pinkAccent.withValues(alpha: 0.2),
-              blurRadius: 30,
-              spreadRadius: 2,
-            ),
-          ],
+          gradient: UIConstants.backgroundGradient,
+          borderRadius: BorderRadius.circular(UIConstants.radiusXLarge),
+          border: Border.all(
+            color: UIConstants.primaryGradientStart.withValues(alpha: 0.3),
+            width: 1.2,
+          ),
+          boxShadow: UIConstants.cardShadow,
         ),
         child: Column(
           mainAxisSize: MainAxisSize.min,
           children: [
-            // Header Bar
-            Container(
-              padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
-              decoration: const BoxDecoration(
-                color: Color(0xFF1F1F1F),
-                borderRadius: BorderRadius.vertical(top: Radius.circular(22)),
-              ),
-              child: Row(
-                mainAxisAlignment: MainAxisAlignment.spaceBetween,
+            Padding(
+              padding: const EdgeInsets.fromLTRB(24, 14, 24, 26),
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
                 children: [
-                  Flexible(
-                    child: Container(
-                      padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
-                      decoration: BoxDecoration(
-                        color: (currentAd["color"] as Color).withValues(alpha: 0.2),
-                        borderRadius: BorderRadius.circular(6),
-                        border: Border.all(color: currentAd["color"] as Color, width: 0.8),
-                      ),
-                      child: Text(
-                        currentAd["tag"] as String,
-                        overflow: TextOverflow.ellipsis,
-                        style: TextStyle(
-                          color: currentAd["color"] as Color,
-                          fontSize: 11,
-                          fontWeight: FontWeight.bold,
-                        ),
-                      ),
-                    ),
-                  ),
-                  const SizedBox(width: 8),
                   Row(
-                    mainAxisSize: MainAxisSize.min,
+                    mainAxisAlignment: MainAxisAlignment.end,
                     children: [
-                      // Reward Status Badge
-                      if (!_adCompleted)
-                        Container(
-                          padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
-                          decoration: BoxDecoration(
-                            color: Colors.black45,
-                            borderRadius: BorderRadius.circular(12),
-                          ),
-                          child: Row(
-                            mainAxisSize: MainAxisSize.min,
-                            children: [
-                              const Icon(Icons.diamond_outlined, size: 14, color: Colors.pinkAccent),
-                              const SizedBox(width: 4),
-                              Text(
-                                _isClaiming ? "Granting..." : "Reward: +2 Credits",
-                                style: const TextStyle(
-                                  color: Colors.white,
-                                  fontSize: 11,
-                                  fontWeight: FontWeight.w600,
-                                ),
-                              ),
-                            ],
-                          ),
-                        )
-                      else
-                        Container(
-                          padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
-                          decoration: BoxDecoration(
-                            color: Colors.green.shade800,
-                            borderRadius: BorderRadius.circular(12),
-                          ),
-                          child: const Row(
-                            mainAxisSize: MainAxisSize.min,
-                            children: [
-                              Icon(Icons.check_circle, size: 14, color: Colors.white),
-                              SizedBox(width: 4),
-                              Text(
-                                "+2 Earned",
-                                style: TextStyle(
-                                  color: Colors.white,
-                                  fontSize: 11,
-                                  fontWeight: FontWeight.bold,
-                                ),
-                              ),
-                            ],
-                          ),
-                        ),
-                      const SizedBox(width: 8),
                       IconButton(
-                        icon: const Icon(Icons.close, color: Colors.white70, size: 20),
-                        onPressed: _handleClose,
-                        padding: EdgeInsets.zero,
-                        constraints: const BoxConstraints(),
+                        tooltip: 'Close',
+                        onPressed: busy ? null : _handleClose,
+                        icon: const Icon(Icons.close_rounded, color: Colors.white54, size: 21),
+                        visualDensity: VisualDensity.compact,
                       ),
                     ],
                   ),
-                ],
-              ),
-            ),
-
-            // Top Progress / Accent Bar
-            ClipRRect(
-              child: LinearProgressIndicator(
-                value: _adCompleted ? 1.0 : (_isLoadingGoogleAd || _isClaiming ? null : 0.0),
-                backgroundColor: const Color(0xFF2C2C2C),
-                valueColor: AlwaysStoppedAnimation(
-                  _adCompleted ? Colors.greenAccent : const Color(0xFFE91E63),
-                ),
-                minHeight: 4,
-              ),
-            ),
-
-            // Main Stage
-            Padding(
-              padding: const EdgeInsets.all(24.0),
-              child: Column(
-                children: [
-                  // Showcase Card
                   Container(
-                    width: double.infinity,
-                    padding: const EdgeInsets.all(24),
+                    width: 76,
+                    height: 76,
                     decoration: BoxDecoration(
-                      gradient: LinearGradient(
-                        colors: [
-                          (currentAd["color"] as Color).withValues(alpha: 0.2),
-                          const Color(0xFF1E1E1E),
-                        ],
-                        begin: Alignment.topLeft,
-                        end: Alignment.bottomRight,
-                      ),
-                      borderRadius: BorderRadius.circular(18),
+                      shape: BoxShape.circle,
+                      color: UIConstants.primaryGradientStart.withValues(alpha: 0.12),
                       border: Border.all(
-                        color: (currentAd["color"] as Color).withValues(alpha: 0.3),
+                        color: UIConstants.primaryGradientStart.withValues(alpha: 0.28),
                       ),
                     ),
-                    child: Column(
+                    child: Icon(
+                      _adCompleted ? Icons.check_rounded : Icons.play_arrow_rounded,
+                      color: UIConstants.primaryGradientStart,
+                      size: 38,
+                    ),
+                  ),
+                  const SizedBox(height: 22),
+                  Text(
+                    _adCompleted ? 'Credits added' : 'A little something for you',
+                    textAlign: TextAlign.center,
+                    style: const TextStyle(
+                      color: Colors.white,
+                      fontSize: 22,
+                      height: 1.2,
+                      fontWeight: FontWeight.w600,
+                      letterSpacing: -0.3,
+                    ),
+                  ),
+                  const SizedBox(height: 8),
+                  Text(
+                    _adCompleted
+                        ? 'Your balance is now ${_latestBalance?.toStringAsFixed(2) ?? '—'} credits.'
+                        : 'Watch a short video and enjoy a reward.',
+                    textAlign: TextAlign.center,
+                    style: const TextStyle(color: Colors.white60, fontSize: 14, height: 1.45),
+                  ),
+                  const SizedBox(height: 24),
+                  Container(
+                    width: double.infinity,
+                    padding: const EdgeInsets.symmetric(vertical: 18, horizontal: 20),
+                    decoration: BoxDecoration(
+                      color: UIConstants.backgroundMedium.withValues(alpha: 0.55),
+                      borderRadius: BorderRadius.circular(18),
+                      border: Border.all(
+                        color: UIConstants.primaryGradientStart.withValues(alpha: 0.18),
+                      ),
+                    ),
+                    child: Row(
+                      mainAxisAlignment: MainAxisAlignment.center,
                       children: [
-                        Icon(
-                          currentAd["icon"] as IconData,
-                          size: 56,
-                          color: currentAd["color"] as Color,
+                        const Icon(
+                          Icons.diamond_outlined,
+                          color: UIConstants.primaryGradientStart,
+                          size: 20,
                         ),
-                        const SizedBox(height: 12),
+                        const SizedBox(width: 10),
                         Text(
-                          currentAd["title"] as String,
+                          _adCompleted ? 'Reward received' : '+2 credits',
                           style: const TextStyle(
                             color: Colors.white,
-                            fontSize: 20,
-                            fontWeight: FontWeight.bold,
+                            fontSize: 18,
+                            fontWeight: FontWeight.w600,
                           ),
-                          textAlign: TextAlign.center,
-                        ),
-                        const SizedBox(height: 8),
-                        Text(
-                          currentAd["subtitle"] as String,
-                          style: const TextStyle(
-                            color: Colors.white70,
-                            fontSize: 13,
-                          ),
-                          textAlign: TextAlign.center,
                         ),
                       ],
                     ),
                   ),
-
-                  const SizedBox(height: 20),
-
-                  // Status / Reward Display
-                  if (_isClaiming) ...[
-                    const CircularProgressIndicator(color: Color(0xFFE91E63), strokeWidth: 2.5),
-                    const SizedBox(height: 12),
-                    const Text(
-                      "Adding +2.00 credits to your account...",
-                      style: TextStyle(color: Colors.white70, fontSize: 13),
-                    ),
-                  ] else if (_isLoadingGoogleAd) ...[
-                    const CircularProgressIndicator(color: Color(0xFFE91E63), strokeWidth: 2.5),
-                    const SizedBox(height: 12),
-                    const Text(
-                      "Preparing Google Video Ad...",
-                      style: TextStyle(color: Colors.white70, fontSize: 13),
-                    ),
-                  ] else if (_adCompleted) ...[
-                    Container(
-                      padding: const EdgeInsets.all(12),
-                      decoration: BoxDecoration(
-                        color: Colors.green.shade900.withValues(alpha: 0.4),
-                        borderRadius: BorderRadius.circular(12),
-                        border: Border.all(color: Colors.green.shade700, width: 1),
-                      ),
-                      child: Column(
-                        children: [
-                          const Row(
-                            mainAxisAlignment: MainAxisAlignment.center,
-                            children: [
-                              Text(
-                                "🎉 Reward Added: ",
-                                style: TextStyle(color: Colors.white, fontWeight: FontWeight.bold),
-                              ),
-                              Text(
-                                "+2.00 Credits",
-                                style: TextStyle(
-                                  color: Colors.greenAccent,
-                                  fontWeight: FontWeight.bold,
-                                  fontSize: 16,
-                                ),
-                              ),
-                            ],
-                          ),
-                          if (_latestBalance != null) ...[
-                            const SizedBox(height: 4),
-                            Text(
-                              "New Balance: ${_latestBalance!.toStringAsFixed(2)} Credits",
-                              style: const TextStyle(color: Colors.white70, fontSize: 13),
-                            ),
-                          ],
-                        ],
-                      ),
-                    ),
-                  ] else if (_errorMessage != null) ...[
-                    Text(
-                      _errorMessage!,
-                      style: const TextStyle(color: Colors.redAccent, fontSize: 13),
-                      textAlign: TextAlign.center,
-                    ),
-                  ] else ...[
-                    const Text(
-                      "Tap below to watch a short video ad and earn +2.00 free credits!",
-                      style: TextStyle(color: Colors.white, fontSize: 13),
-                      textAlign: TextAlign.center,
-                    ),
-                  ],
-
-                  if (_sessionAdsWatched > 0) ...[
-                    const SizedBox(height: 12),
-                    Text(
-                      "Session: $_sessionAdsWatched ad(s) watched (+${_sessionCreditsEarned.toStringAsFixed(0)} credits earned)",
-                      style: const TextStyle(color: Color(0xFF9E9E9E), fontSize: 12),
-                    ),
-                  ],
-
-                  const SizedBox(height: 24),
-
-                  // Primary Ad Action
-                  if (!_isLoadingGoogleAd && !_isClaiming) ...[
-                    SizedBox(
-                      width: double.infinity,
-                      height: 48,
-                      child: ElevatedButton.icon(
-                        icon: const Icon(Icons.play_circle_filled, color: Colors.white),
-                        label: Text(
-                          _adCompleted
-                              ? "Watch Another Ad (+2 Credits)"
-                              : "Watch Google Video Ad (+2 Credits)",
-                          style: const TextStyle(
-                            color: Colors.white,
-                            fontSize: 15,
-                            fontWeight: FontWeight.bold,
-                          ),
-                        ),
-                        style: ElevatedButton.styleFrom(
-                          backgroundColor: const Color(0xFFE91E63),
-                          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(24)),
-                        ),
-                        onPressed: _watchGoogleAd,
+                  if (busy) ...[
+                    const SizedBox(height: 20),
+                    const SizedBox(
+                      width: 20,
+                      height: 20,
+                      child: CircularProgressIndicator(
+                        strokeWidth: 2,
+                        color: UIConstants.primaryGradientStart,
                       ),
                     ),
                     const SizedBox(height: 10),
-                    if (_adCompleted) ...[
-                      SizedBox(
-                        width: double.infinity,
-                        height: 44,
-                        child: OutlinedButton(
-                          style: OutlinedButton.styleFrom(
-                            side: const BorderSide(color: Color(0xFF444444)),
-                            shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(24)),
-                          ),
-                          onPressed: () => Navigator.pop(context),
-                          child: const Text(
-                            "Done / Continue",
-                            style: TextStyle(color: Colors.white, fontSize: 14),
-                          ),
-                        ),
-                      ),
-                    ],
+                    Text(
+                      _isClaiming ? 'Adding your reward…' : 'Preparing your video…',
+                      style: const TextStyle(color: Colors.white60, fontSize: 13),
+                    ),
+                  ] else if (_errorMessage != null) ...[
+                    const SizedBox(height: 16),
+                    Text(
+                      _errorMessage!,
+                      textAlign: TextAlign.center,
+                      style: const TextStyle(color: Color(0xFFFF9A9A), fontSize: 13, height: 1.4),
+                    ),
                   ],
-
-                  // Mode Toggle for Sample / Live Ad Unit (only visible in debug mode)
+                  const SizedBox(height: 24),
+                  SizedBox(
+                    width: double.infinity,
+                    height: 54,
+                    child: ElevatedButton(
+                      onPressed: busy ? null : (_adCompleted ? _handleClose : _watchGoogleAd),
+                      style: ElevatedButton.styleFrom(
+                        backgroundColor: UIConstants.primaryGradientStart,
+                        disabledBackgroundColor: UIConstants.primaryGradientStart.withValues(alpha: 0.5),
+                        foregroundColor: Colors.white,
+                        elevation: 0,
+                        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
+                      ),
+                      child: Text(
+                        _adCompleted
+                            ? 'Done'
+                            : _errorMessage != null
+                                ? 'Try again'
+                                : 'Watch video',
+                        style: const TextStyle(fontSize: 15, fontWeight: FontWeight.w700),
+                      ),
+                    ),
+                  ),
                   if (kDebugMode) _buildAdMobModeToggle(),
                 ],
               ),
