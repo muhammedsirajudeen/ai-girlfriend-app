@@ -7,6 +7,7 @@ export interface IUser {
     password: string;
     creditBalance: number;
     paymentProcessing: boolean;
+    gender?: "male" | "female" | string;
     referralCode?: string;
     referredBy?: mongoose.Types.ObjectId;
     referralCount?: number;
@@ -53,6 +54,13 @@ const userSchema = new mongoose.Schema<IUserDocument>(
         paymentProcessing: {
             type: Boolean,
             default: false,
+        },
+        gender: {
+            type: String,
+            enum: ["male", "female"],
+            lowercase: true,
+            trim: true,
+            sparse: true,
         },
         referralCode: {
             type: String,

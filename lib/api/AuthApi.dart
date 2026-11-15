@@ -14,6 +14,7 @@ class User {
   final DateTime updatedAt;
   final bool paymentProcessing;
   final int v;
+  final String? gender;
   final String? referralCode;
   final int referralCount;
   final double totalReferralCreditsEarned;
@@ -29,6 +30,7 @@ class User {
     required this.updatedAt,
     required this.v,
     required this.paymentProcessing,
+    this.gender,
     this.referralCode,
     this.referralCount = 0,
     this.totalReferralCreditsEarned = 0.0,
@@ -50,6 +52,7 @@ class User {
           : DateTime.now(),
       v: (json['__v'] as int?) ?? 0,
       paymentProcessing: (json['paymentProcessing'] as bool?) ?? false,
+      gender: json['gender'] as String?,
       referralCode: json['referralCode'] as String?,
       referralCount: (json['referralCount'] as num?)?.toInt() ?? 0,
       totalReferralCreditsEarned:
@@ -69,6 +72,7 @@ class User {
       'updatedAt': updatedAt.toIso8601String(),
       '__v': v,
       'paymentProcessing': paymentProcessing,
+      if (gender != null) 'gender': gender,
       if (referralCode != null) 'referralCode': referralCode,
       'referralCount': referralCount,
       'totalReferralCreditsEarned': totalReferralCreditsEarned,
@@ -207,6 +211,7 @@ class AuthResponse {
   final String? token;
   final String? email;
   final String? username;
+  final String? gender;
   final bool isEmailVerified;
   final int? retryAfter;
 
@@ -216,6 +221,7 @@ class AuthResponse {
     this.token,
     this.email,
     this.username,
+    this.gender,
     this.isEmailVerified = true,
     this.retryAfter,
   });
@@ -248,6 +254,7 @@ class RegistrationApis {
           token: token,
           email: response.data['user']?['email'] as String?,
           username: response.data['user']?['username'] as String?,
+          gender: response.data['user']?['gender'] as String?,
           isEmailVerified: response.data['user']?['isEmailVerified'] ?? true,
         );
       }
@@ -291,6 +298,7 @@ class RegistrationApis {
     required String email,
     required String password,
     String? referralCode,
+    String? gender,
   }) async {
     try {
       final payload = <String, dynamic>{
@@ -301,6 +309,10 @@ class RegistrationApis {
 
       if (referralCode != null && referralCode.trim().isNotEmpty) {
         payload["referralCode"] = referralCode.trim().toUpperCase();
+      }
+
+      if (gender != null && gender.trim().isNotEmpty) {
+        payload["gender"] = gender.trim().toLowerCase();
       }
 
       final data = json.encode(payload);
@@ -322,6 +334,7 @@ class RegistrationApis {
         message: message,
         email: email.trim(),
         username: username.trim(),
+        gender: gender?.trim().toLowerCase(),
       );
     } catch (e) {
       if (e is DioException) {

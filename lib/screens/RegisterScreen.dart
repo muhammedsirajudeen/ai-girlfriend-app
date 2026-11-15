@@ -21,6 +21,8 @@ class _RegisterScreenState extends State<RegisterScreen> {
   bool _obscurePassword = true;
   bool _obscureConfirmPassword = true;
   bool _isLoading = false;
+  String? _selectedGender;
+  String? _genderError;
 
   @override
   void dispose() {
@@ -33,7 +35,16 @@ class _RegisterScreenState extends State<RegisterScreen> {
   }
 
   _handleRegister() async {
-    if (_formKey.currentState!.validate()) {
+    final isFormValid = _formKey.currentState!.validate();
+    if (_selectedGender == null) {
+      setState(() => _genderError = "Please select your gender");
+    } else {
+      if (_genderError != null) {
+        setState(() => _genderError = null);
+      }
+    }
+
+    if (isFormValid && _selectedGender != null) {
       setState(() => _isLoading = true);
 
       final username = _usernameController.text.trim();
@@ -46,6 +57,7 @@ class _RegisterScreenState extends State<RegisterScreen> {
         email: email,
         password: password,
         referralCode: referralCode.isNotEmpty ? referralCode : null,
+        gender: _selectedGender,
       );
 
       if (!mounted) return;
@@ -262,6 +274,10 @@ class _RegisterScreenState extends State<RegisterScreen> {
                               return null;
                             },
                           ),
+                          const SizedBox(height: 20),
+
+                          // Gender Selection
+                          _buildGenderSelector(),
                           const SizedBox(height: 20),
 
                           // Password field
@@ -537,6 +553,186 @@ class _RegisterScreenState extends State<RegisterScreen> {
               ),
             ),
           ],
+        ),
+      );
+    }
+
+    Widget _buildGenderSelector() {
+      final hasError = _genderError != null;
+
+      return Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Row(
+            children: [
+              const Text(
+                "I am",
+                style: TextStyle(
+                  color: Colors.white,
+                  fontSize: 14,
+                  fontWeight: FontWeight.w500,
+                ),
+              ),
+              const SizedBox(width: 4),
+              Text(
+                "*",
+                style: TextStyle(
+                  color: Colors.pinkAccent.shade200,
+                  fontSize: 14,
+                  fontWeight: FontWeight.bold,
+                ),
+              ),
+            ],
+          ),
+          const SizedBox(height: 8),
+          Row(
+            children: [
+              Expanded(
+                child: _buildGenderCard(
+                  label: "Male",
+                  sublabel: "He / Him",
+                  icon: Icons.male_rounded,
+                  genderValue: "male",
+                  isSelected: _selectedGender == "male",
+                ),
+              ),
+              const SizedBox(width: 12),
+              Expanded(
+                child: _buildGenderCard(
+                  label: "Female",
+                  sublabel: "She / Her",
+                  icon: Icons.female_rounded,
+                  genderValue: "female",
+                  isSelected: _selectedGender == "female",
+                ),
+              ),
+            ],
+          ),
+          if (hasError) ...[
+            const SizedBox(height: 6),
+            Padding(
+              padding: const EdgeInsets.only(left: 4),
+              child: Text(
+                _genderError!,
+                style: const TextStyle(
+                  color: Colors.red,
+                  fontSize: 12,
+                ),
+              ),
+            ),
+          ],
+        ],
+      );
+    }
+
+    Widget _buildGenderCard({
+      required String label,
+      required String sublabel,
+      required IconData icon,
+      required String genderValue,
+      required bool isSelected,
+    }) {
+      return Material(
+        color: Colors.transparent,
+        child: InkWell(
+          key: Key("gender_card_$genderValue"),
+          onTap: () {
+            setState(() {
+              _selectedGender = genderValue;
+              _genderError = null;
+            });
+          },
+          borderRadius: BorderRadius.circular(14),
+          splashColor: const Color(0xFFE91E63).withOpacity(0.2),
+          highlightColor: const Color(0xFFE91E63).withOpacity(0.1),
+          child: AnimatedContainer(
+            duration: const Duration(milliseconds: 200),
+            padding: const EdgeInsets.symmetric(vertical: 14, horizontal: 10),
+            decoration: BoxDecoration(
+              color: isSelected ? const Color(0xFF2A1724) : const Color(0xFF2C2C2C),
+              borderRadius: BorderRadius.circular(14),
+              border: Border.all(
+                color: isSelected
+                    ? const Color(0xFFE91E63)
+                    : (_genderError != null
+                        ? Colors.red.withOpacity(0.6)
+                        : Colors.white.withOpacity(0.08)),
+                width: isSelected ? 1.8 : 1.0,
+              ),
+              boxShadow: isSelected
+                  ? [
+                      BoxShadow(
+                        color: const Color(0xFFE91E63).withOpacity(0.28),
+                        blurRadius: 12,
+                        offset: const Offset(0, 4),
+                      ),
+                    ]
+                  : [],
+            ),
+            child: Row(
+              mainAxisAlignment: MainAxisAlignment.center,
+              children: [
+                Container(
+                  width: 36,
+                  height: 36,
+                  decoration: BoxDecoration(
+                    shape: BoxShape.circle,
+                    color: isSelected
+                        ? const Color(0xFFE91E63).withOpacity(0.2)
+                        : Colors.white.withOpacity(0.05),
+                  ),
+                  child: Icon(
+                    icon,
+                    size: 22,
+                    color: isSelected
+                        ? const Color(0xFFE91E63)
+                        : const Color(0xFF9E9E9E),
+                  ),
+                ),
+                const SizedBox(width: 8),
+                Flexible(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      Row(
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          Text(
+                            label,
+                            style: TextStyle(
+                              color: isSelected ? Colors.white : const Color(0xFFCCCCCC),
+                              fontSize: 14,
+                              fontWeight: isSelected ? FontWeight.w700 : FontWeight.w500,
+                            ),
+                          ),
+                          if (isSelected) ...[
+                            const SizedBox(width: 3),
+                            const Icon(
+                              Icons.check_circle,
+                              size: 13,
+                              color: Color(0xFFE91E63),
+                            ),
+                          ],
+                        ],
+                      ),
+                      const SizedBox(height: 2),
+                      Text(
+                        sublabel,
+                        style: TextStyle(
+                          color: isSelected
+                              ? Colors.pinkAccent.shade100.withOpacity(0.85)
+                              : const Color(0xFF777777),
+                          fontSize: 11,
+                          fontWeight: FontWeight.w400,
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+              ],
+            ),
+          ),
         ),
       );
     }

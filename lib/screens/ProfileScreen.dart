@@ -19,6 +19,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
   double credits = 0;
   String username = "";
   String email = "";
+  String? gender;
   bool paymentProcessing = false;
   final _RegistrationApis = RegistrationApis();
   bool isLoading = true;
@@ -37,6 +38,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
       credits = user?.creditBalance ?? 0;
       username = user?.username ?? "";
       email = user?.email ?? "";
+      gender = user?.gender;
       isLoading = false;
       paymentProcessing = user?.paymentProcessing ?? false;
     });
@@ -195,6 +197,40 @@ class _ProfileScreenState extends State<ProfileScreen> {
                           style: TextStyle(
                             color: Colors.white.withOpacity(0.7),
                             fontSize: 14,
+                          ),
+                        ),
+                      ],
+                      if (gender != null && gender!.isNotEmpty) ...[
+                        const SizedBox(height: 8),
+                        Container(
+                          padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
+                          decoration: BoxDecoration(
+                            color: const Color(0xFFE91E63).withOpacity(0.12),
+                            borderRadius: BorderRadius.circular(12),
+                            border: Border.all(
+                              color: const Color(0xFFE91E63).withOpacity(0.3),
+                            ),
+                          ),
+                          child: Row(
+                            mainAxisSize: MainAxisSize.min,
+                            children: [
+                              Icon(
+                                gender!.toLowerCase() == "male"
+                                    ? Icons.male_rounded
+                                    : Icons.female_rounded,
+                                size: 14,
+                                color: const Color(0xFFE91E63),
+                              ),
+                              const SizedBox(width: 4),
+                              Text(
+                                gender!.toLowerCase() == "male" ? "Male" : "Female",
+                                style: const TextStyle(
+                                  color: Color(0xFFE91E63),
+                                  fontSize: 12,
+                                  fontWeight: FontWeight.w600,
+                                ),
+                              ),
+                            ],
                           ),
                         ),
                       ],

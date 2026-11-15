@@ -18,7 +18,7 @@ function escapeRegex(text: string): string {
 async function registerHandler(req: NextRequest) {
     try {
         const body = await req.json();
-        const { username, email, password, referralCode } = body;
+        const { username, email, password, referralCode, gender } = body;
 
         // 1. Validate required fields
         if (!username || typeof username !== "string" || !username.trim()) {
@@ -29,6 +29,27 @@ async function registerHandler(req: NextRequest) {
         }
         if (!password || typeof password !== "string" || password.trim().length === 0) {
             return NextResponse.json({ message: "password is required" }, { status: 400 });
+        }
+
+        // Validate gender if provided
+        let normalizedGender: string | undefined = undefined;
+        if (gender !== undefined && gender !== null) {
+            if (typeof gender === "string") {
+                const cleanGender = gender.trim().toLowerCase();
+                if (cleanGender === "male" || cleanGender === "female") {
+                    normalizedGender = cleanGender;
+                } else {
+                    return NextResponse.json(
+                        { message: "Gender must be either male or female" },
+                        { status: 400 }
+                    );
+                }
+            } else {
+                return NextResponse.json(
+                    { message: "Invalid gender format" },
+                    { status: 400 }
+                );
+            }
         }
 
         const trimmedUsername = username.trim();
@@ -103,6 +124,7 @@ async function registerHandler(req: NextRequest) {
             user.username = trimmedUsername;
             user.password = hashedPassword;
             user.isEmailVerified = false;
+            if (normalizedGender) user.gender = normalizedGender;
             if (referrerUser) user.referredBy = referrerUser._id as mongoose.Types.ObjectId;
             if (!user.referralCode) user.referralCode = newUserReferralCode;
             await user.save();
@@ -112,6 +134,7 @@ async function registerHandler(req: NextRequest) {
                 email: normalizedEmail,
                 password: hashedPassword,
                 isEmailVerified: false,
+                gender: normalizedGender,
                 referralCode: newUserReferralCode,
                 referredBy: referrerUser ? (referrerUser._id as mongoose.Types.ObjectId) : null,
             });
@@ -143,6 +166,7 @@ async function registerHandler(req: NextRequest) {
                 message: "Registration initiated. Verification code sent to your email.",
                 email: normalizedEmail,
                 username: trimmedUsername,
+                gender: user.gender,
             },
             { status: 201 }
         );

@@ -191,6 +191,7 @@ async function verifyOtpHandler(req: NextRequest) {
                 email: user.email,
                 username: user.username,
                 creditBalance: user.creditBalance,
+                gender: user.gender,
                 referralRewardApplied,
             },
             { status: 200 }

@@ -74,6 +74,7 @@ async function loginHandler(req: NextRequest) {
                 username: user.username,
                 creditBalance: user.creditBalance,
                 isEmailVerified: user.isEmailVerified,
+                gender: user.gender,
             },
         },
         { status: 200 }

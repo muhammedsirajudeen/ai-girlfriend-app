@@ -270,6 +270,42 @@ async function runAllScenarios() {
             "Scenario 15: JWT token verification and session authentication unaffected"
         );
 
+        // -------------------------------------------------------------
+        // Scenario 16: Registration with gender stores and returns gender
+        // -------------------------------------------------------------
+        const femaleUsername = `${TEST_PREFIX}_female`;
+        const femaleEmail = `${TEST_PREFIX}_female@example.com`;
+        const femaleReq = createMockRequest("http://localhost:3000/v1/api/auth/register", {
+            username: femaleUsername,
+            email: femaleEmail,
+            password: "FemalePassword123!",
+            gender: "Female",
+        });
+        const femaleRes = await registerHandler(femaleReq);
+        const femaleData = await femaleRes.json();
+        const savedFemaleUser = await User.findOne({ email: femaleEmail });
+        assert(
+            femaleRes.status === 201 &&
+            femaleData.gender === "female" &&
+            savedFemaleUser?.gender === "female",
+            "Scenario 16: Registration with gender stores normalized gender in user model"
+        );
+
+        // -------------------------------------------------------------
+        // Scenario 17: Registration with invalid gender rejected (400)
+        // -------------------------------------------------------------
+        const invalidGenderReq = createMockRequest("http://localhost:3000/v1/api/auth/register", {
+            username: `${TEST_PREFIX}_inv`,
+            email: `${TEST_PREFIX}_inv@example.com`,
+            password: "ValidPassword123!",
+            gender: "other_invalid",
+        });
+        const invalidGenderRes = await registerHandler(invalidGenderReq);
+        assert(
+            invalidGenderRes.status === 400,
+            "Scenario 17: Registration with invalid gender rejected (400)"
+        );
+
     } finally {
         // Cleanup test records
         await User.deleteMany({ username: { $regex: TEST_PREFIX } });

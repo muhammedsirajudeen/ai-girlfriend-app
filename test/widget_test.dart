@@ -63,6 +63,28 @@ void main() {
       final outputJson = user.toJson();
       expect(outputJson.containsKey('email'), isFalse);
     });
+
+    test('User.fromJson parses gender correctly', () {
+      final json = {
+        '_id': '12345',
+        'email': 'user@example.com',
+        'isEmailVerified': true,
+        'username': 'Rahul',
+        'gender': 'male',
+        'password': 'hashedpassword',
+        'creditBalance': 10.5,
+        'createdAt': '2025-01-01T00:00:00.000Z',
+        'updatedAt': '2025-01-02T00:00:00.000Z',
+        '__v': 0,
+        'paymentProcessing': false,
+      };
+
+      final user = User.fromJson(json);
+      expect(user.gender, 'male');
+
+      final outputJson = user.toJson();
+      expect(outputJson['gender'], 'male');
+    });
   });
 
   group('LoginScreen Widget Tests', () {
@@ -114,13 +136,18 @@ void main() {
       expect(find.text("Register ✨"), findsOneWidget);
       expect(find.text("Username"), findsOneWidget);
       expect(find.text("Email"), findsOneWidget);
+      expect(find.text("I am"), findsOneWidget);
+      expect(find.text("Male"), findsOneWidget);
+      expect(find.text("Female"), findsOneWidget);
+      expect(find.text("He / Him"), findsOneWidget);
+      expect(find.text("She / Her"), findsOneWidget);
       expect(find.text("Password"), findsOneWidget);
       expect(find.text("Confirm Password"), findsOneWidget);
       expect(find.textContaining("Referral Code"), findsOneWidget);
       expect(find.widgetWithText(ElevatedButton, "Register 💫"), findsOneWidget);
     });
 
-    testWidgets('validates all required fields, email format and matching passwords', (WidgetTester tester) async {
+    testWidgets('validates all required fields, email format, gender and matching passwords', (WidgetTester tester) async {
       tester.view.physicalSize = const Size(800, 1200);
       tester.view.devicePixelRatio = 1.0;
       addTearDown(tester.view.resetPhysicalSize);
@@ -141,6 +168,7 @@ void main() {
       expect(find.text("Username required"), findsOneWidget);
       expect(find.text("Email required"), findsOneWidget);
       expect(find.text("Password required"), findsOneWidget);
+      expect(find.text("Please select your gender"), findsOneWidget);
 
       // Enter username, invalid email, mismatched passwords
       final textFields = find.byType(TextFormField);
@@ -154,6 +182,32 @@ void main() {
 
       expect(find.text("Please enter a valid email address"), findsOneWidget);
       expect(find.text("Passwords do not match"), findsOneWidget);
+    });
+
+    testWidgets('allows selecting male and female genders', (WidgetTester tester) async {
+      tester.view.physicalSize = const Size(800, 1200);
+      tester.view.devicePixelRatio = 1.0;
+      addTearDown(tester.view.resetPhysicalSize);
+
+      await tester.pumpWidget(
+        const MaterialApp(
+          home: RegisterScreen(),
+        ),
+      );
+
+      final maleCard = find.byKey(const Key("gender_card_male"));
+      final femaleCard = find.byKey(const Key("gender_card_female"));
+
+      expect(maleCard, findsOneWidget);
+      expect(femaleCard, findsOneWidget);
+
+      await tester.tap(maleCard);
+      await tester.pumpAndSettle();
+      expect(find.byIcon(Icons.check_circle), findsOneWidget);
+
+      await tester.tap(femaleCard);
+      await tester.pumpAndSettle();
+      expect(find.byIcon(Icons.check_circle), findsOneWidget);
     });
   });
 
@@ -237,15 +291,9 @@ void main() {
       );
 
       // Verify header and reward indicator
-      expect(find.text("Featured Partner"), findsOneWidget);
-      expect(find.text("Arikil AI Premium"), findsOneWidget);
-      expect(find.byType(LinearProgressIndicator), findsOneWidget);
-
-      // Verify reward badge shows +2 Credits (and no automatic countdown)
-      expect(find.textContaining("Reward: +2 Credits"), findsOneWidget);
-
-      // Verify Google Video Ad action button & unit mode toggle
-      expect(find.text("Watch Google Video Ad (+2 Credits)"), findsOneWidget);
+      expect(find.text("A little something for you"), findsOneWidget);
+      expect(find.text("+2 credits"), findsOneWidget);
+      expect(find.widgetWithText(ElevatedButton, "Watch video"), findsOneWidget);
       expect(find.byType(Switch), findsOneWidget);
     });
   });
@@ -328,8 +376,8 @@ void main() {
 
       // Verify header and subtitle
       expect(find.text("Invite & Earn Credits"), findsOneWidget);
-      expect(find.text("Two-way viral network rewards"), findsOneWidget);
-      expect(find.byIcon(Icons.share_outlined), findsOneWidget);
+      expect(find.text("Invite a friend. Earn credits together."), findsOneWidget);
+      expect(find.byIcon(Icons.card_giftcard_outlined), findsOneWidget);
     });
   });
 
