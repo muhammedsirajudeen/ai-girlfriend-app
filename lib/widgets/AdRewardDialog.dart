@@ -11,7 +11,10 @@ class AdRewardDialog extends StatefulWidget {
   const AdRewardDialog({super.key, this.onRewardEarned});
 
   /// Static helper to quickly show the ad dialog from any screen
-  static Future<void> show(BuildContext context, {Function(double newBalance)? onRewardEarned}) {
+  static Future<void> show(
+    BuildContext context, {
+    Function(double newBalance)? onRewardEarned,
+  }) {
     return showDialog(
       context: context,
       barrierDismissible: false,
@@ -23,7 +26,8 @@ class AdRewardDialog extends StatefulWidget {
   State<AdRewardDialog> createState() => _AdRewardDialogState();
 }
 
-class _AdRewardDialogState extends State<AdRewardDialog> with SingleTickerProviderStateMixin {
+class _AdRewardDialogState extends State<AdRewardDialog>
+    with SingleTickerProviderStateMixin {
   final _registrationApi = RegistrationApis();
 
   bool _adCompleted = false;
@@ -77,7 +81,8 @@ class _AdRewardDialogState extends State<AdRewardDialog> with SingleTickerProvid
         } else {
           setState(() {
             _isClaiming = false;
-            _errorMessage = "Failed to sync reward with server. Please try again.";
+            _errorMessage =
+                "Failed to sync reward with server. Please try again.";
           });
         }
       },
@@ -115,7 +120,7 @@ class _AdRewardDialogState extends State<AdRewardDialog> with SingleTickerProvid
       child: Container(
         constraints: const BoxConstraints(maxWidth: 420),
         decoration: BoxDecoration(
-          gradient: UIConstants.backgroundGradient,
+          color: Colors.black,
           borderRadius: BorderRadius.circular(UIConstants.radiusXLarge),
           border: Border.all(
             color: UIConstants.primaryGradientStart.withValues(alpha: 0.3),
@@ -137,7 +142,11 @@ class _AdRewardDialogState extends State<AdRewardDialog> with SingleTickerProvid
                       IconButton(
                         tooltip: 'Close',
                         onPressed: busy ? null : _handleClose,
-                        icon: const Icon(Icons.close_rounded, color: Colors.white54, size: 21),
+                        icon: const Icon(
+                          Icons.close_rounded,
+                          color: Colors.white54,
+                          size: 21,
+                        ),
                         visualDensity: VisualDensity.compact,
                       ),
                     ],
@@ -147,20 +156,28 @@ class _AdRewardDialogState extends State<AdRewardDialog> with SingleTickerProvid
                     height: 76,
                     decoration: BoxDecoration(
                       shape: BoxShape.circle,
-                      color: UIConstants.primaryGradientStart.withValues(alpha: 0.12),
+                      color: UIConstants.primaryGradientStart.withValues(
+                        alpha: 0.12,
+                      ),
                       border: Border.all(
-                        color: UIConstants.primaryGradientStart.withValues(alpha: 0.28),
+                        color: UIConstants.primaryGradientStart.withValues(
+                          alpha: 0.28,
+                        ),
                       ),
                     ),
                     child: Icon(
-                      _adCompleted ? Icons.check_rounded : Icons.play_arrow_rounded,
+                      _adCompleted
+                          ? Icons.check_rounded
+                          : Icons.play_arrow_rounded,
                       color: UIConstants.primaryGradientStart,
                       size: 38,
                     ),
                   ),
                   const SizedBox(height: 22),
                   Text(
-                    _adCompleted ? 'Credits added' : 'A little something for you',
+                    _adCompleted
+                        ? 'Credits added'
+                        : 'A little something for you',
                     textAlign: TextAlign.center,
                     style: const TextStyle(
                       color: Colors.white,
@@ -176,17 +193,26 @@ class _AdRewardDialogState extends State<AdRewardDialog> with SingleTickerProvid
                         ? 'Your balance is now ${_latestBalance?.toStringAsFixed(2) ?? '—'} credits.'
                         : 'Watch a short video and enjoy a reward.',
                     textAlign: TextAlign.center,
-                    style: const TextStyle(color: Colors.white60, fontSize: 14, height: 1.45),
+                    style: const TextStyle(
+                      color: Colors.white60,
+                      fontSize: 14,
+                      height: 1.45,
+                    ),
                   ),
                   const SizedBox(height: 24),
                   Container(
                     width: double.infinity,
-                    padding: const EdgeInsets.symmetric(vertical: 18, horizontal: 20),
+                    padding: const EdgeInsets.symmetric(
+                      vertical: 18,
+                      horizontal: 20,
+                    ),
                     decoration: BoxDecoration(
-                      color: UIConstants.backgroundMedium.withValues(alpha: 0.55),
+                      color: Colors.black,
                       borderRadius: BorderRadius.circular(18),
                       border: Border.all(
-                        color: UIConstants.primaryGradientStart.withValues(alpha: 0.18),
+                        color: UIConstants.primaryGradientStart.withValues(
+                          alpha: 0.18,
+                        ),
                       ),
                     ),
                     child: Row(
@@ -221,15 +247,24 @@ class _AdRewardDialogState extends State<AdRewardDialog> with SingleTickerProvid
                     ),
                     const SizedBox(height: 10),
                     Text(
-                      _isClaiming ? 'Adding your reward…' : 'Preparing your video…',
-                      style: const TextStyle(color: Colors.white60, fontSize: 13),
+                      _isClaiming
+                          ? 'Adding your reward…'
+                          : 'Preparing your video…',
+                      style: const TextStyle(
+                        color: Colors.white60,
+                        fontSize: 13,
+                      ),
                     ),
                   ] else if (_errorMessage != null) ...[
                     const SizedBox(height: 16),
                     Text(
                       _errorMessage!,
                       textAlign: TextAlign.center,
-                      style: const TextStyle(color: Color(0xFFFF9A9A), fontSize: 13, height: 1.4),
+                      style: const TextStyle(
+                        color: Color(0xFFFF9A9A),
+                        fontSize: 13,
+                        height: 1.4,
+                      ),
                     ),
                   ],
                   const SizedBox(height: 24),
@@ -237,21 +272,30 @@ class _AdRewardDialogState extends State<AdRewardDialog> with SingleTickerProvid
                     width: double.infinity,
                     height: 54,
                     child: ElevatedButton(
-                      onPressed: busy ? null : (_adCompleted ? _handleClose : _watchGoogleAd),
+                      onPressed: busy
+                          ? null
+                          : (_adCompleted ? _handleClose : _watchGoogleAd),
                       style: ElevatedButton.styleFrom(
                         backgroundColor: UIConstants.primaryGradientStart,
-                        disabledBackgroundColor: UIConstants.primaryGradientStart.withValues(alpha: 0.5),
+                        disabledBackgroundColor: UIConstants
+                            .primaryGradientStart
+                            .withValues(alpha: 0.5),
                         foregroundColor: Colors.white,
                         elevation: 0,
-                        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
+                        shape: RoundedRectangleBorder(
+                          borderRadius: BorderRadius.circular(16),
+                        ),
                       ),
                       child: Text(
                         _adCompleted
                             ? 'Done'
                             : _errorMessage != null
-                                ? 'Try again'
-                                : 'Watch video',
-                        style: const TextStyle(fontSize: 15, fontWeight: FontWeight.w700),
+                            ? 'Try again'
+                            : 'Watch video',
+                        style: const TextStyle(
+                          fontSize: 15,
+                          fontWeight: FontWeight.w700,
+                        ),
                       ),
                     ),
                   ),
@@ -288,11 +332,15 @@ class _AdRewardDialogState extends State<AdRewardDialog> with SingleTickerProvid
                     Icon(
                       Icons.ad_units,
                       size: 14,
-                      color: AdMobService.useSampleAds ? Colors.amberAccent : Colors.pinkAccent,
+                      color: AdMobService.useSampleAds
+                          ? Colors.amberAccent
+                          : Colors.pinkAccent,
                     ),
                     const SizedBox(width: 6),
                     Text(
-                      AdMobService.useSampleAds ? "AdMob: Sample Unit" : "AdMob: Live Unit",
+                      AdMobService.useSampleAds
+                          ? "AdMob: Sample Unit"
+                          : "AdMob: Live Unit",
                       style: const TextStyle(
                         color: Colors.white,
                         fontSize: 12,
