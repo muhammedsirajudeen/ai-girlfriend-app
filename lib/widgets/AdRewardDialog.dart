@@ -10,14 +10,17 @@ class AdRewardDialog extends StatefulWidget {
 
   const AdRewardDialog({super.key, this.onRewardEarned});
 
-  /// Static helper to quickly show the ad dialog from any screen
+  /// Static helper to quickly show the ad reward sheet from any screen
   static Future<void> show(
     BuildContext context, {
     Function(double newBalance)? onRewardEarned,
   }) {
-    return showDialog(
+    return showModalBottomSheet(
       context: context,
-      barrierDismissible: false,
+      isScrollControlled: true,
+      backgroundColor: Colors.transparent,
+      isDismissible: false,
+      enableDrag: false,
       builder: (_) => AdRewardDialog(onRewardEarned: onRewardEarned),
     );
   }
@@ -114,28 +117,42 @@ class _AdRewardDialogState extends State<AdRewardDialog>
   Widget build(BuildContext context) {
     final busy = _isLoadingGoogleAd || _isClaiming;
 
-    return Dialog(
-      backgroundColor: Colors.transparent,
-      insetPadding: const EdgeInsets.symmetric(horizontal: 24, vertical: 24),
-      child: Container(
-        constraints: const BoxConstraints(maxWidth: 420),
-        decoration: BoxDecoration(
-          color: Colors.black,
-          borderRadius: BorderRadius.circular(UIConstants.radiusXLarge),
-          border: Border.all(
-            color: UIConstants.primaryGradientStart.withValues(alpha: 0.3),
-            width: 1.2,
-          ),
-          boxShadow: UIConstants.cardShadow,
+    return Container(
+      width: double.infinity,
+      decoration: BoxDecoration(
+        color: Colors.black,
+        borderRadius: const BorderRadius.vertical(
+          top: Radius.circular(UIConstants.radiusXLarge),
         ),
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            Padding(
-              padding: const EdgeInsets.fromLTRB(24, 14, 24, 26),
+        border: Border.all(
+          color: UIConstants.primaryGradientStart.withValues(alpha: 0.3),
+          width: 1.2,
+        ),
+        boxShadow: UIConstants.cardShadow,
+      ),
+      child: SafeArea(
+        top: false,
+        child: ConstrainedBox(
+          constraints: BoxConstraints(
+            maxHeight: MediaQuery.of(context).size.height * 0.9,
+          ),
+          child: SingleChildScrollView(
+            child: Padding(
+              padding: const EdgeInsets.fromLTRB(24, 12, 24, 26),
               child: Column(
                 mainAxisSize: MainAxisSize.min,
                 children: [
+                  Center(
+                    child: Container(
+                      width: 44,
+                      height: 5,
+                      decoration: BoxDecoration(
+                        color: Colors.white24,
+                        borderRadius: BorderRadius.circular(10),
+                      ),
+                    ),
+                  ),
+                  const SizedBox(height: 14),
                   Row(
                     mainAxisAlignment: MainAxisAlignment.end,
                     children: [
@@ -303,7 +320,7 @@ class _AdRewardDialogState extends State<AdRewardDialog>
                 ],
               ),
             ),
-          ],
+          ),
         ),
       ),
     );

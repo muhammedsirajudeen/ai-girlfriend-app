@@ -3,6 +3,8 @@ import 'package:ai_girlfriend/widgets/payment/qr_payment_dialog.dart';
 import 'package:ai_girlfriend/widgets/payment/recharge_screen.dart';
 import 'package:ai_girlfriend/widgets/AdRewardDialog.dart';
 import 'package:ai_girlfriend/widgets/ReferralShareDialog.dart';
+import 'package:ai_girlfriend/widgets/ReportContentDialog.dart';
+import 'package:ai_girlfriend/widgets/ReportBugDialog.dart';
 import 'package:flutter/material.dart';
 import 'package:ai_girlfriend/screens/LoginScreen.dart';
 import 'package:ai_girlfriend/services/StorageService.dart';
@@ -122,6 +124,14 @@ class _ProfileScreenState extends State<ProfileScreen> {
         builder: (context) => const TransactionHistoryScreen(),
       ),
     );
+  }
+
+  void _openReportContentDialog() {
+    ReportContentDialog.show(context);
+  }
+
+  void _openReportBugDialog() {
+    ReportBugDialog.show(context, initialEmail: email);
   }
 
   @override
@@ -407,6 +417,16 @@ class _ProfileScreenState extends State<ProfileScreen> {
                               Icons.history,
                               "Transaction History",
                               _goToTransactionHistory,
+                            ),
+                            _buildProfileTile(
+                              Icons.flag_outlined,
+                              "Report Offensive Content",
+                              _openReportContentDialog,
+                            ),
+                            _buildProfileTile(
+                              Icons.bug_report_outlined,
+                              "Report a Bug",
+                              _openReportBugDialog,
                             ),
                             _buildProfileTile(Icons.logout, "Logout", () {
                               TokenStorage.clearToken();

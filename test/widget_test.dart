@@ -13,6 +13,9 @@ import 'package:ai_girlfriend/services/AdMobService.dart';
 import 'package:ai_girlfriend/services/AppUpdateService.dart';
 import 'package:ai_girlfriend/screens/ForceUpdateScreen.dart';
 import 'package:ai_girlfriend/services/ShorebirdService.dart';
+import 'package:ai_girlfriend/widgets/ReportContentDialog.dart';
+import 'package:ai_girlfriend/widgets/ReportBugDialog.dart';
+import 'package:ai_girlfriend/api/ChatApi.dart';
 
 void main() {
   group('User Model Tests', () {
@@ -487,6 +490,70 @@ void main() {
 
       final downloaded = await ShorebirdService.instance.checkForAndDownloadPatch();
       expect(downloaded, false);
+    });
+  });
+
+  group('Report & AI Content Policy Tests', () {
+    test('ChatMessage.fromJson parses reaction and isReported correctly', () {
+      final json = {
+        '_id': 'msg_123',
+        'userId': 'user_456',
+        'from': 'ai',
+        'text': 'Hello dear!',
+        'characterId': 'char_789',
+        'createdAt': '2026-01-01T10:00:00.000Z',
+        'reaction': 'like',
+        'isReported': true,
+      };
+
+      final msg = ChatMessage.fromJson(json);
+      expect(msg.id, 'msg_123');
+      expect(msg.text, 'Hello dear!');
+      expect(msg.reaction, 'like');
+      expect(msg.isReported, true);
+    });
+
+    testWidgets('ReportContentDialog renders policy elements and reasons', (WidgetTester tester) async {
+      await tester.pumpWidget(
+        const MaterialApp(
+          home: Scaffold(
+            body: ReportContentDialog(
+              characterName: 'Keerthi',
+              messageText: 'Sample offensive AI response',
+            ),
+          ),
+        ),
+      );
+
+      expect(find.text('Report Offensive Content'), findsOneWidget);
+      expect(find.text('In-App AI Content Moderation'), findsOneWidget);
+      expect(find.text('Flagged Message'), findsOneWidget);
+      expect(find.text('Sample offensive AI response'), findsOneWidget);
+      expect(find.text('Sexually explicit or inappropriate'), findsOneWidget);
+      expect(find.text('Hate speech, harassment, or bullying'), findsOneWidget);
+      expect(find.text('Submit Report'), findsOneWidget);
+      expect(find.text('Cancel'), findsOneWidget);
+    });
+
+    testWidgets('ReportBugDialog renders category options and inputs', (WidgetTester tester) async {
+      await tester.pumpWidget(
+        const MaterialApp(
+          home: Scaffold(
+            body: ReportBugDialog(
+              initialEmail: 'test@example.com',
+            ),
+          ),
+        ),
+      );
+
+      expect(find.text('Report a Bug'), findsOneWidget);
+      expect(find.text('Help us resolve issues quickly'), findsOneWidget);
+      expect(find.text('Issue Category'), findsOneWidget);
+      expect(find.text('Chat / AI Response Issue'), findsOneWidget);
+      expect(find.text('Describe the Bug *'), findsOneWidget);
+      expect(find.text('Contact Email (Optional)'), findsOneWidget);
+      expect(find.text('test@example.com'), findsOneWidget);
+      expect(find.text('Submit Bug'), findsOneWidget);
     });
   });
 }

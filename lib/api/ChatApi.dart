@@ -9,6 +9,8 @@ class ChatMessage {
   final String text;
   final String characterId;
   final DateTime createdAt;
+  final String? reaction;
+  final bool isReported;
 
   ChatMessage({
     required this.id,
@@ -17,6 +19,8 @@ class ChatMessage {
     required this.text,
     required this.characterId,
     required this.createdAt,
+    this.reaction,
+    this.isReported = false,
   });
 
   factory ChatMessage.fromJson(Map<String, dynamic> json) {
@@ -26,7 +30,11 @@ class ChatMessage {
       from: json['from'] ?? '',
       text: json['text'] ?? '',
       characterId: json['characterId'] ?? '',
-      createdAt: DateTime.parse(json['createdAt']),
+      createdAt: json['createdAt'] != null
+          ? (DateTime.tryParse(json['createdAt']) ?? DateTime.now())
+          : DateTime.now(),
+      reaction: json['reaction'],
+      isReported: json['isReported'] == true,
     );
   }
 }

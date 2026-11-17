@@ -60,7 +60,11 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
 
   // Pages for bottom navigation
   List<Widget> get _pages => [
-    HomePageWidget(characters: _characters, onUpdated: getCharacters),
+    HomePageWidget(
+      characters: _characters,
+      onUpdated: getCharacters,
+      onProfileTap: () => setState(() => _currentIndex = 1),
+    ),
     const ProfileScreen(),
   ];
 

@@ -1,4 +1,3 @@
-import 'package:ai_girlfriend/screens/ProfileScreen.dart';
 import 'package:flutter/material.dart';
 import 'dart:io';
 import 'package:flutter/material.dart';
@@ -30,18 +29,14 @@ class BackgroundGradient extends StatelessWidget {
 
 class CreditsDisplay extends StatelessWidget {
   final double credits;
+  final VoidCallback onTap;
 
-  const CreditsDisplay({super.key, required this.credits});
+  const CreditsDisplay({super.key, required this.credits, required this.onTap});
 
   @override
   Widget build(BuildContext context) {
     return GestureDetector(
-      onTap: () {
-        Navigator.push(
-          context,
-          MaterialPageRoute(builder: (context) => const ProfileScreen()),
-        );
-      },
+      onTap: onTap,
       child: Container(
         padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 10),
         decoration: BoxDecoration(

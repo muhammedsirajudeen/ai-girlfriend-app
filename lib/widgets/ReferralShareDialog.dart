@@ -13,9 +13,10 @@ class ReferralShareDialog extends StatefulWidget {
     BuildContext context, {
     VoidCallback? onCreditsUpdated,
   }) {
-    return showDialog(
+    return showModalBottomSheet(
       context: context,
-      barrierDismissible: true,
+      isScrollControlled: true,
+      backgroundColor: Colors.transparent,
       builder: (ctx) => ReferralShareDialog(onCreditsUpdated: onCreditsUpdated),
     );
   }
@@ -96,25 +97,37 @@ class _ReferralShareDialogState extends State<ReferralShareDialog> {
 
   @override
   Widget build(BuildContext context) {
-    return Dialog(
-      backgroundColor: Colors.transparent,
-      insetPadding: const EdgeInsets.symmetric(horizontal: 24, vertical: 24),
-      child: Container(
-        constraints: const BoxConstraints(maxWidth: 420, maxHeight: 620),
-        decoration: BoxDecoration(
-          color: Colors.black,
-          borderRadius: BorderRadius.circular(UIConstants.radiusXLarge),
-          border: Border.all(
-            color: UIConstants.primaryGradientStart.withValues(alpha: 0.3),
-            width: 1.2,
-          ),
-          boxShadow: UIConstants.cardShadow,
+    return Container(
+      width: double.infinity,
+      decoration: BoxDecoration(
+        color: Colors.black,
+        borderRadius: const BorderRadius.vertical(
+          top: Radius.circular(UIConstants.radiusXLarge),
         ),
+        border: Border.all(
+          color: UIConstants.primaryGradientStart.withValues(alpha: 0.3),
+          width: 1.2,
+        ),
+        boxShadow: UIConstants.cardShadow,
+      ),
+      child: SafeArea(
+        top: false,
         child: Column(
           mainAxisSize: MainAxisSize.min,
           children: [
+            const SizedBox(height: 12),
+            Center(
+              child: Container(
+                width: 44,
+                height: 5,
+                decoration: BoxDecoration(
+                  color: Colors.white24,
+                  borderRadius: BorderRadius.circular(10),
+                ),
+              ),
+            ),
             Padding(
-              padding: const EdgeInsets.fromLTRB(20, 18, 16, 14),
+              padding: const EdgeInsets.fromLTRB(20, 10, 16, 14),
               child: Row(
                 children: [
                   Container(
@@ -164,41 +177,47 @@ class _ReferralShareDialogState extends State<ReferralShareDialog> {
                 ],
               ),
             ),
-            Expanded(
+            Flexible(
               child: _isLoading
-                  ? Center(
-                      child: CircularProgressIndicator(
-                        color: UIConstants.primaryGradientStart,
+                  ? SizedBox(
+                      height: 200,
+                      child: Center(
+                        child: CircularProgressIndicator(
+                          color: UIConstants.primaryGradientStart,
+                        ),
                       ),
                     )
                   : _errorMessage != null
-                  ? Center(
-                      child: Padding(
-                        padding: const EdgeInsets.all(24),
-                        child: Column(
-                          mainAxisSize: MainAxisSize.min,
-                          children: [
-                            const Icon(
-                              Icons.error_outline,
-                              color: Colors.redAccent,
-                              size: 40,
-                            ),
-                            const SizedBox(height: 12),
-                            Text(
-                              _errorMessage!,
-                              style: const TextStyle(color: Colors.white70),
-                              textAlign: TextAlign.center,
-                            ),
-                            const SizedBox(height: 16),
-                            ElevatedButton(
-                              onPressed: _fetchReferralInfo,
-                              style: ElevatedButton.styleFrom(
-                                backgroundColor:
-                                    UIConstants.primaryGradientStart,
+                  ? SizedBox(
+                      height: 240,
+                      child: Center(
+                        child: Padding(
+                          padding: const EdgeInsets.all(24),
+                          child: Column(
+                            mainAxisSize: MainAxisSize.min,
+                            children: [
+                              const Icon(
+                                Icons.error_outline,
+                                color: Colors.redAccent,
+                                size: 40,
                               ),
-                              child: const Text('Retry'),
-                            ),
-                          ],
+                              const SizedBox(height: 12),
+                              Text(
+                                _errorMessage!,
+                                style: const TextStyle(color: Colors.white70),
+                                textAlign: TextAlign.center,
+                              ),
+                              const SizedBox(height: 16),
+                              ElevatedButton(
+                                onPressed: _fetchReferralInfo,
+                                style: ElevatedButton.styleFrom(
+                                  backgroundColor:
+                                      UIConstants.primaryGradientStart,
+                                ),
+                                child: const Text('Retry'),
+                              ),
+                            ],
+                          ),
                         ),
                       ),
                     )

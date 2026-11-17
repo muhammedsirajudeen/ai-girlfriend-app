@@ -10,10 +10,12 @@ import 'package:ai_girlfriend/main.dart';
 class HomePageWidget extends StatefulWidget {
   final List<Character> characters;
   final VoidCallback onUpdated;
+  final VoidCallback onProfileTap;
   const HomePageWidget({
     super.key,
     required this.characters,
     required this.onUpdated,
+    required this.onProfileTap,
   });
 
   @override
@@ -110,7 +112,7 @@ class _HomePageWidgetState extends State<HomePageWidget>
                 ),
               ),
               const SizedBox(height: 20),
-              CreditsDisplay(credits: _credits),
+              CreditsDisplay(credits: _credits, onTap: widget.onProfileTap),
             ],
           ),
         ),
