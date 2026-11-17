@@ -5,7 +5,9 @@ export interface IMessage extends Document {
     from: string;                    // sender's name/username/email
     text: string;                    // text content
     createdAt: Date;
-    characterId: mongoose.Types.ObjectId
+    characterId: mongoose.Types.ObjectId;
+    reaction?: string;
+    isReported?: boolean;
 }
 
 
@@ -31,7 +33,15 @@ const MessageSchema: Schema<IMessage> = new Schema(
             type: Schema.Types.ObjectId,
             ref: "UserCharacter",
             required: true
-
+        },
+        reaction: {
+            type: String,
+            enum: ["like", "dislike", null],
+            default: null,
+        },
+        isReported: {
+            type: Boolean,
+            default: false,
         }
     },
     { timestamps: { createdAt: true, updatedAt: false } } // only createdAt
