@@ -1,3 +1,4 @@
+import 'dart:typed_data';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:ai_girlfriend/api/AuthApi.dart';
@@ -15,6 +16,7 @@ import 'package:ai_girlfriend/screens/ForceUpdateScreen.dart';
 import 'package:ai_girlfriend/services/ShorebirdService.dart';
 import 'package:ai_girlfriend/widgets/ReportContentDialog.dart';
 import 'package:ai_girlfriend/widgets/ReportBugDialog.dart';
+import 'package:ai_girlfriend/widgets/CallBottomSheet.dart';
 import 'package:ai_girlfriend/api/ChatApi.dart';
 
 void main() {
@@ -91,12 +93,10 @@ void main() {
   });
 
   group('LoginScreen Widget Tests', () {
-    testWidgets('renders Username or Email field, Password, and buttons', (WidgetTester tester) async {
-      await tester.pumpWidget(
-        const MaterialApp(
-          home: LoginScreen(),
-        ),
-      );
+    testWidgets('renders Username or Email field, Password, and buttons', (
+      WidgetTester tester,
+    ) async {
+      await tester.pumpWidget(const MaterialApp(home: LoginScreen()));
 
       expect(find.text("Welcome Back!"), findsOneWidget);
       expect(find.text("Username or Email"), findsOneWidget);
@@ -107,12 +107,10 @@ void main() {
       expect(find.widgetWithText(OutlinedButton, "Register"), findsOneWidget);
     });
 
-    testWidgets('validates empty identifier and password inputs', (WidgetTester tester) async {
-      await tester.pumpWidget(
-        const MaterialApp(
-          home: LoginScreen(),
-        ),
-      );
+    testWidgets('validates empty identifier and password inputs', (
+      WidgetTester tester,
+    ) async {
+      await tester.pumpWidget(const MaterialApp(home: LoginScreen()));
 
       final loginBtn = find.widgetWithText(ElevatedButton, "Login");
       await tester.ensureVisible(loginBtn);
@@ -125,16 +123,14 @@ void main() {
   });
 
   group('RegisterScreen Widget Tests', () {
-    testWidgets('renders Username, Email, Password, Confirm Password fields', (WidgetTester tester) async {
+    testWidgets('renders Username, Email, Password, Confirm Password fields', (
+      WidgetTester tester,
+    ) async {
       tester.view.physicalSize = const Size(800, 1200);
       tester.view.devicePixelRatio = 1.0;
       addTearDown(tester.view.resetPhysicalSize);
 
-      await tester.pumpWidget(
-        const MaterialApp(
-          home: RegisterScreen(),
-        ),
-      );
+      await tester.pumpWidget(const MaterialApp(home: RegisterScreen()));
 
       expect(find.text("Register ✨"), findsOneWidget);
       expect(find.text("Username"), findsOneWidget);
@@ -147,56 +143,56 @@ void main() {
       expect(find.text("Password"), findsOneWidget);
       expect(find.text("Confirm Password"), findsOneWidget);
       expect(find.textContaining("Referral Code"), findsOneWidget);
-      expect(find.widgetWithText(ElevatedButton, "Register 💫"), findsOneWidget);
+      expect(
+        find.widgetWithText(ElevatedButton, "Register 💫"),
+        findsOneWidget,
+      );
     });
 
-    testWidgets('validates all required fields, email format, gender and matching passwords', (WidgetTester tester) async {
+    testWidgets(
+      'validates all required fields, email format, gender and matching passwords',
+      (WidgetTester tester) async {
+        tester.view.physicalSize = const Size(800, 1200);
+        tester.view.devicePixelRatio = 1.0;
+        addTearDown(tester.view.resetPhysicalSize);
+
+        await tester.pumpWidget(const MaterialApp(home: RegisterScreen()));
+
+        final registerBtn = find.widgetWithText(ElevatedButton, "Register 💫");
+        await tester.ensureVisible(registerBtn);
+
+        // Tap Register with empty inputs
+        await tester.tap(registerBtn);
+        await tester.pump();
+
+        expect(find.text("Username required"), findsOneWidget);
+        expect(find.text("Email required"), findsOneWidget);
+        expect(find.text("Password required"), findsOneWidget);
+        expect(find.text("Please select your gender"), findsOneWidget);
+
+        // Enter username, invalid email, mismatched passwords
+        final textFields = find.byType(TextFormField);
+        await tester.enterText(textFields.at(0), "Rahul");
+        await tester.enterText(textFields.at(1), "invalid-email");
+        await tester.enterText(textFields.at(2), "password123");
+        await tester.enterText(textFields.at(3), "differentpassword");
+
+        await tester.tap(registerBtn);
+        await tester.pump();
+
+        expect(find.text("Please enter a valid email address"), findsOneWidget);
+        expect(find.text("Passwords do not match"), findsOneWidget);
+      },
+    );
+
+    testWidgets('allows selecting male and female genders', (
+      WidgetTester tester,
+    ) async {
       tester.view.physicalSize = const Size(800, 1200);
       tester.view.devicePixelRatio = 1.0;
       addTearDown(tester.view.resetPhysicalSize);
 
-      await tester.pumpWidget(
-        const MaterialApp(
-          home: RegisterScreen(),
-        ),
-      );
-
-      final registerBtn = find.widgetWithText(ElevatedButton, "Register 💫");
-      await tester.ensureVisible(registerBtn);
-
-      // Tap Register with empty inputs
-      await tester.tap(registerBtn);
-      await tester.pump();
-
-      expect(find.text("Username required"), findsOneWidget);
-      expect(find.text("Email required"), findsOneWidget);
-      expect(find.text("Password required"), findsOneWidget);
-      expect(find.text("Please select your gender"), findsOneWidget);
-
-      // Enter username, invalid email, mismatched passwords
-      final textFields = find.byType(TextFormField);
-      await tester.enterText(textFields.at(0), "Rahul");
-      await tester.enterText(textFields.at(1), "invalid-email");
-      await tester.enterText(textFields.at(2), "password123");
-      await tester.enterText(textFields.at(3), "differentpassword");
-
-      await tester.tap(registerBtn);
-      await tester.pump();
-
-      expect(find.text("Please enter a valid email address"), findsOneWidget);
-      expect(find.text("Passwords do not match"), findsOneWidget);
-    });
-
-    testWidgets('allows selecting male and female genders', (WidgetTester tester) async {
-      tester.view.physicalSize = const Size(800, 1200);
-      tester.view.devicePixelRatio = 1.0;
-      addTearDown(tester.view.resetPhysicalSize);
-
-      await tester.pumpWidget(
-        const MaterialApp(
-          home: RegisterScreen(),
-        ),
-      );
+      await tester.pumpWidget(const MaterialApp(home: RegisterScreen()));
 
       final maleCard = find.byKey(const Key("gender_card_male"));
       final femaleCard = find.byKey(const Key("gender_card_female"));
@@ -215,7 +211,9 @@ void main() {
   });
 
   group('EmailVerificationScreen Widget Tests', () {
-    testWidgets('renders email verification UI elements correctly', (WidgetTester tester) async {
+    testWidgets('renders email verification UI elements correctly', (
+      WidgetTester tester,
+    ) async {
       tester.view.physicalSize = const Size(800, 1200);
       tester.view.devicePixelRatio = 1.0;
       addTearDown(tester.view.resetPhysicalSize);
@@ -233,25 +231,34 @@ void main() {
       expect(find.text("test@example.com"), findsOneWidget);
       expect(find.text("⏱️ Code expires in 10 minutes"), findsOneWidget);
       expect(find.text("Verification Code"), findsOneWidget);
-      expect(find.widgetWithText(ElevatedButton, "Verify & Activate 💕"), findsOneWidget);
+      expect(
+        find.widgetWithText(ElevatedButton, "Verify & Activate 💕"),
+        findsOneWidget,
+      );
       expect(find.textContaining("Resend code in"), findsOneWidget);
-      expect(find.widgetWithText(OutlinedButton, "Back to Login 🔙"), findsOneWidget);
+      expect(
+        find.widgetWithText(OutlinedButton, "Back to Login 🔙"),
+        findsOneWidget,
+      );
     });
 
-    testWidgets('validates 6-digit OTP requirement', (WidgetTester tester) async {
+    testWidgets('validates 6-digit OTP requirement', (
+      WidgetTester tester,
+    ) async {
       tester.view.physicalSize = const Size(800, 1200);
       tester.view.devicePixelRatio = 1.0;
       addTearDown(tester.view.resetPhysicalSize);
 
       await tester.pumpWidget(
         const MaterialApp(
-          home: EmailVerificationScreen(
-            email: "test@example.com",
-          ),
+          home: EmailVerificationScreen(email: "test@example.com"),
         ),
       );
 
-      final verifyBtn = find.widgetWithText(ElevatedButton, "Verify & Activate 💕");
+      final verifyBtn = find.widgetWithText(
+        ElevatedButton,
+        "Verify & Activate 💕",
+      );
       await tester.ensureVisible(verifyBtn);
 
       // Tap without code
@@ -270,35 +277,49 @@ void main() {
   group('AdRewardDialog & Google AdMob Tests', () {
     test('AdMobService holds correct App ID and Rewarded Ad Unit IDs', () {
       expect(AdMobService.appId, 'ca-app-pub-3047817166053977~2286044029');
-      expect(AdMobService.productionRewardedAdUnitId, 'ca-app-pub-3047817166053977/6898262366');
-      expect(AdMobService.sampleRewardedAdUnitIdAndroid, 'ca-app-pub-3940256099942544/5224354917');
-
-      AdMobService.useSampleAds = true;
-      expect(AdMobService.rewardedAdUnitId, 'ca-app-pub-3940256099942544/5224354917');
-
-      AdMobService.useSampleAds = false;
-      expect(AdMobService.rewardedAdUnitId, 'ca-app-pub-3047817166053977/6898262366');
-    });
-
-    testWidgets('renders AdRewardDialog with sponsor, reward badge, and Google Ad action without auto-timer', (WidgetTester tester) async {
-      tester.view.physicalSize = const Size(800, 1200);
-      tester.view.devicePixelRatio = 1.0;
-      addTearDown(tester.view.resetPhysicalSize);
-
-      await tester.pumpWidget(
-        const MaterialApp(
-          home: Scaffold(
-            body: AdRewardDialog(),
-          ),
-        ),
+      expect(
+        AdMobService.productionRewardedAdUnitId,
+        'ca-app-pub-3047817166053977/6898262366',
+      );
+      expect(
+        AdMobService.sampleRewardedAdUnitIdAndroid,
+        'ca-app-pub-3940256099942544/5224354917',
       );
 
-      // Verify header and reward indicator
-      expect(find.text("A little something for you"), findsOneWidget);
-      expect(find.text("+2 credits"), findsOneWidget);
-      expect(find.widgetWithText(ElevatedButton, "Watch video"), findsOneWidget);
-      expect(find.byType(Switch), findsOneWidget);
+      AdMobService.useSampleAds = true;
+      expect(
+        AdMobService.rewardedAdUnitId,
+        'ca-app-pub-3940256099942544/5224354917',
+      );
+
+      AdMobService.useSampleAds = false;
+      expect(
+        AdMobService.rewardedAdUnitId,
+        'ca-app-pub-3047817166053977/6898262366',
+      );
     });
+
+    testWidgets(
+      'renders AdRewardDialog with sponsor, reward badge, and Google Ad action without auto-timer',
+      (WidgetTester tester) async {
+        tester.view.physicalSize = const Size(800, 1200);
+        tester.view.devicePixelRatio = 1.0;
+        addTearDown(tester.view.resetPhysicalSize);
+
+        await tester.pumpWidget(
+          const MaterialApp(home: Scaffold(body: AdRewardDialog())),
+        );
+
+        // Verify header and reward indicator
+        expect(find.text("A little something for you"), findsOneWidget);
+        expect(find.text("+2 credits"), findsOneWidget);
+        expect(
+          find.widgetWithText(ElevatedButton, "Watch video"),
+          findsOneWidget,
+        );
+        expect(find.byType(Switch), findsOneWidget);
+      },
+    );
   });
 
   group('Referral & Network Loop Tests', () {
@@ -323,79 +344,87 @@ void main() {
       expect(user.totalReferralCreditsEarned, 15.0);
     });
 
-    test('ReferralInfo.fromJson parses dashboard and friend list correctly', () {
-      final json = {
-        'referralCode': 'REF88BB',
-        'referralLink': 'https://arikil.ai/invite?ref=REF88BB',
-        'creditBalance': 20.0,
-        'referralCount': 2,
-        'totalReferralCreditsEarned': 10.0,
-        'rewardPerReferral': 5.0,
-        'inviteeBonus': 5.0,
-        'dailyShareBonus': 1.0,
-        'canClaimDailyShare': true,
-        'nextShareClaimAt': null,
-        'recentReferrals': [
-          {
-            'username': 'Maya',
-            'isVerified': true,
-            'joinedAt': '2025-01-01T00:00:00.000Z',
-            'creditsEarned': 5.0,
-          },
-          {
-            'username': 'Arjun',
-            'isVerified': false,
-            'joinedAt': '2025-01-02T00:00:00.000Z',
-            'creditsEarned': 0.0,
-          }
-        ],
-      };
+    test(
+      'ReferralInfo.fromJson parses dashboard and friend list correctly',
+      () {
+        final json = {
+          'referralCode': 'REF88BB',
+          'referralLink': 'https://arikil.ai/invite?ref=REF88BB',
+          'creditBalance': 20.0,
+          'referralCount': 2,
+          'totalReferralCreditsEarned': 10.0,
+          'rewardPerReferral': 5.0,
+          'inviteeBonus': 5.0,
+          'dailyShareBonus': 1.0,
+          'canClaimDailyShare': true,
+          'nextShareClaimAt': null,
+          'recentReferrals': [
+            {
+              'username': 'Maya',
+              'isVerified': true,
+              'joinedAt': '2025-01-01T00:00:00.000Z',
+              'creditsEarned': 5.0,
+            },
+            {
+              'username': 'Arjun',
+              'isVerified': false,
+              'joinedAt': '2025-01-02T00:00:00.000Z',
+              'creditsEarned': 0.0,
+            },
+          ],
+        };
 
-      final info = ReferralInfo.fromJson(json);
-      expect(info.referralCode, 'REF88BB');
-      expect(info.referralLink, 'https://arikil.ai/invite?ref=REF88BB');
-      expect(info.referralCount, 2);
-      expect(info.totalReferralCreditsEarned, 10.0);
-      expect(info.rewardPerReferral, 5.0);
-      expect(info.canClaimDailyShare, isTrue);
-      expect(info.recentReferrals.length, 2);
-      expect(info.recentReferrals[0].username, 'Maya');
-      expect(info.recentReferrals[0].isVerified, isTrue);
-      expect(info.recentReferrals[0].creditsEarned, 5.0);
-    });
+        final info = ReferralInfo.fromJson(json);
+        expect(info.referralCode, 'REF88BB');
+        expect(info.referralLink, 'https://arikil.ai/invite?ref=REF88BB');
+        expect(info.referralCount, 2);
+        expect(info.totalReferralCreditsEarned, 10.0);
+        expect(info.rewardPerReferral, 5.0);
+        expect(info.canClaimDailyShare, isTrue);
+        expect(info.recentReferrals.length, 2);
+        expect(info.recentReferrals[0].username, 'Maya');
+        expect(info.recentReferrals[0].isVerified, isTrue);
+        expect(info.recentReferrals[0].creditsEarned, 5.0);
+      },
+    );
 
-    testWidgets('renders ReferralShareDialog header and loading/modal elements', (WidgetTester tester) async {
-      tester.view.physicalSize = const Size(800, 1200);
-      tester.view.devicePixelRatio = 1.0;
-      addTearDown(tester.view.resetPhysicalSize);
+    testWidgets(
+      'renders ReferralShareDialog header and loading/modal elements',
+      (WidgetTester tester) async {
+        tester.view.physicalSize = const Size(800, 1200);
+        tester.view.devicePixelRatio = 1.0;
+        addTearDown(tester.view.resetPhysicalSize);
 
-      await tester.pumpWidget(
-        const MaterialApp(
-          home: Scaffold(
-            body: ReferralShareDialog(),
-          ),
-        ),
-      );
+        await tester.pumpWidget(
+          const MaterialApp(home: Scaffold(body: ReferralShareDialog())),
+        );
 
-      // Verify header and subtitle
-      expect(find.text("Invite & Earn Credits"), findsOneWidget);
-      expect(find.text("Invite a friend. Earn credits together."), findsOneWidget);
-      expect(find.byIcon(Icons.card_giftcard_outlined), findsOneWidget);
-    });
+        // Verify header and subtitle
+        expect(find.text("Invite & Earn Credits"), findsOneWidget);
+        expect(
+          find.text("Invite a friend. Earn credits together."),
+          findsOneWidget,
+        );
+        expect(find.byIcon(Icons.card_giftcard_outlined), findsOneWidget);
+      },
+    );
   });
 
   group('Play Store Payments Tests', () {
-    test('PlayStoreConfig maps plans to valid Google Play in-app product IDs', () {
-      expect(PlayStoreConfig.getProductId("39"), "credits_50");
-      expect(PlayStoreConfig.getProductId("99"), "credits_100");
-      expect(PlayStoreConfig.getProductId("199"), "credits_200");
-      expect(PlayStoreConfig.hasProductId("39"), isTrue);
-      expect(PlayStoreConfig.hasProductId("9999"), isFalse);
+    test(
+      'PlayStoreConfig maps plans to valid Google Play in-app product IDs',
+      () {
+        expect(PlayStoreConfig.getProductId("39"), "credits_50");
+        expect(PlayStoreConfig.getProductId("99"), "credits_100");
+        expect(PlayStoreConfig.getProductId("199"), "credits_200");
+        expect(PlayStoreConfig.hasProductId("39"), isTrue);
+        expect(PlayStoreConfig.hasProductId("9999"), isFalse);
 
-      expect(PlayStoreConfig.productCredits["credits_50"], 50);
-      expect(PlayStoreConfig.productCredits["credits_100"], 100);
-      expect(PlayStoreConfig.productCredits["credits_200"], 200);
-    });
+        expect(PlayStoreConfig.productCredits["credits_50"], 50);
+        expect(PlayStoreConfig.productCredits["credits_100"], 100);
+        expect(PlayStoreConfig.productCredits["credits_200"], 200);
+      },
+    );
 
     test('PlayStoreVerifyResponse parses backend verification response', () {
       final json = {
@@ -415,36 +444,42 @@ void main() {
       expect(response.orderId, 'GPA.1234-5678-9012');
     });
 
-    testWidgets('renders RechargeScreen with credit packs and Play Store Buy buttons', (WidgetTester tester) async {
-      tester.view.physicalSize = const Size(800, 1200);
-      tester.view.devicePixelRatio = 1.0;
-      addTearDown(tester.view.resetPhysicalSize);
+    testWidgets(
+      'renders RechargeScreen with credit packs and Play Store Buy buttons',
+      (WidgetTester tester) async {
+        tester.view.physicalSize = const Size(800, 1200);
+        tester.view.devicePixelRatio = 1.0;
+        addTearDown(tester.view.resetPhysicalSize);
 
-      await tester.pumpWidget(
-        MaterialApp(
-          home: RechargeScreen(
-            username: "Rahul",
-            onRecharge: (_) {},
+        await tester.pumpWidget(
+          MaterialApp(
+            home: RechargeScreen(username: "Rahul", onRecharge: (_) {}),
           ),
-        ),
-      );
+        );
 
-      // Verify header and packs
-      expect(find.text("Recharge Credits"), findsOneWidget);
-      expect(find.text("50 Credits"), findsOneWidget);
-      expect(find.text("100 Credits"), findsOneWidget);
-      expect(find.text("200 Credits"), findsOneWidget);
-      expect(find.text("Watch Ads for Credits"), findsOneWidget);
-      expect(find.text("Invite Friends"), findsOneWidget);
-      expect(find.widgetWithText(ElevatedButton, "Buy"), findsNWidgets(3));
-    });
+        // Verify header and packs
+        expect(find.text("Recharge Credits"), findsOneWidget);
+        expect(find.text("50 Credits"), findsOneWidget);
+        expect(find.text("100 Credits"), findsOneWidget);
+        expect(find.text("200 Credits"), findsOneWidget);
+        expect(find.text("Watch Ads for Credits"), findsOneWidget);
+        expect(find.text("Invite Friends"), findsOneWidget);
+        expect(find.widgetWithText(ElevatedButton, "Buy"), findsNWidgets(3));
+      },
+    );
   });
 
   group('In-App Force Update Tests', () {
     test('AppUpdateService holds correct package and Play Store URLs', () {
       expect(AppUpdateService.packageName, "com.ciltriq.arikil");
-      expect(AppUpdateService.playStoreMarketUrl, "market://details?id=com.ciltriq.arikil");
-      expect(AppUpdateService.playStoreWebUrl, "https://play.google.com/store/apps/details?id=com.ciltriq.arikil");
+      expect(
+        AppUpdateService.playStoreMarketUrl,
+        "market://details?id=com.ciltriq.arikil",
+      );
+      expect(
+        AppUpdateService.playStoreWebUrl,
+        "https://play.google.com/store/apps/details?id=com.ciltriq.arikil",
+      );
 
       AppUpdateService.forceUpdateForTesting = false;
       expect(AppUpdateService.instance.isUpdateRequired, false);
@@ -455,42 +490,51 @@ void main() {
       AppUpdateService.forceUpdateForTesting = false;
     });
 
-    testWidgets('renders ForceUpdateScreen with mandatory update badge and buttons', (WidgetTester tester) async {
-      tester.view.physicalSize = const Size(800, 1200);
-      tester.view.devicePixelRatio = 1.0;
-      addTearDown(tester.view.resetPhysicalSize);
+    testWidgets(
+      'renders ForceUpdateScreen with mandatory update badge and buttons',
+      (WidgetTester tester) async {
+        tester.view.physicalSize = const Size(800, 1200);
+        tester.view.devicePixelRatio = 1.0;
+        addTearDown(tester.view.resetPhysicalSize);
 
-      await tester.pumpWidget(
-        const MaterialApp(
-          home: ForceUpdateScreen(),
-        ),
-      );
+        await tester.pumpWidget(const MaterialApp(home: ForceUpdateScreen()));
 
-      // Verify UI elements
-      expect(find.text("MANDATORY UPDATE"), findsOneWidget);
-      expect(find.text("Update Required"), findsOneWidget);
-      expect(find.textContaining("A new version of Arikil is available"), findsOneWidget);
-      expect(find.text("Update Now"), findsOneWidget);
-      expect(find.text("Open in Google Play Store"), findsOneWidget);
+        // Verify UI elements
+        expect(find.text("MANDATORY UPDATE"), findsOneWidget);
+        expect(find.text("Update Required"), findsOneWidget);
+        expect(
+          find.textContaining("A new version of Arikil is available"),
+          findsOneWidget,
+        );
+        expect(find.text("Update Now"), findsOneWidget);
+        expect(find.text("Open in Google Play Store"), findsOneWidget);
 
-      // Verify non-dismissible PopScope
-      final popScopeFinder = find.byWidgetPredicate((widget) => widget is PopScope);
-      expect(popScopeFinder, findsOneWidget);
-      final popScope = tester.widget<PopScope>(popScopeFinder);
-      expect(popScope.canPop, false);
-    });
+        // Verify non-dismissible PopScope
+        final popScopeFinder = find.byWidgetPredicate(
+          (widget) => widget is PopScope,
+        );
+        expect(popScopeFinder, findsOneWidget);
+        final popScope = tester.widget<PopScope>(popScopeFinder);
+        expect(popScope.canPop, false);
+      },
+    );
   });
 
   group('Shorebird Code Push Tests', () {
-    test('ShorebirdService initializes and handles non-shorebird environments safely', () async {
-      expect(ShorebirdService.instance.isAvailable, false);
+    test(
+      'ShorebirdService initializes and handles non-shorebird environments safely',
+      () async {
+        expect(ShorebirdService.instance.isAvailable, false);
 
-      final patchNumber = await ShorebirdService.instance.getCurrentPatchNumber();
-      expect(patchNumber, isNull);
+        final patchNumber = await ShorebirdService.instance
+            .getCurrentPatchNumber();
+        expect(patchNumber, isNull);
 
-      final downloaded = await ShorebirdService.instance.checkForAndDownloadPatch();
-      expect(downloaded, false);
-    });
+        final downloaded = await ShorebirdService.instance
+            .checkForAndDownloadPatch();
+        expect(downloaded, false);
+      },
+    );
   });
 
   group('Report & AI Content Policy Tests', () {
@@ -513,7 +557,9 @@ void main() {
       expect(msg.isReported, true);
     });
 
-    testWidgets('ReportContentDialog renders policy elements and reasons', (WidgetTester tester) async {
+    testWidgets('ReportContentDialog renders policy elements and reasons', (
+      WidgetTester tester,
+    ) async {
       await tester.pumpWidget(
         const MaterialApp(
           home: Scaffold(
@@ -535,13 +581,13 @@ void main() {
       expect(find.text('Cancel'), findsOneWidget);
     });
 
-    testWidgets('ReportBugDialog renders category options and inputs', (WidgetTester tester) async {
+    testWidgets('ReportBugDialog renders category options and inputs', (
+      WidgetTester tester,
+    ) async {
       await tester.pumpWidget(
         const MaterialApp(
           home: Scaffold(
-            body: ReportBugDialog(
-              initialEmail: 'test@example.com',
-            ),
+            body: ReportBugDialog(initialEmail: 'test@example.com'),
           ),
         ),
       );
@@ -554,6 +600,81 @@ void main() {
       expect(find.text('Contact Email (Optional)'), findsOneWidget);
       expect(find.text('test@example.com'), findsOneWidget);
       expect(find.text('Submit Bug'), findsOneWidget);
+    });
+
+    test(
+      'TtsResult stores success, audio bytes, and 2 credit deduction correctly',
+      () {
+        final ttsSuccess = TtsResult(
+          success: true,
+          audioBytes: Uint8List.fromList([1, 2, 3, 4]),
+          remainingCredits: 8.0,
+        );
+        expect(ttsSuccess.success, isTrue);
+        expect(ttsSuccess.audioBytes?.length, 4);
+        expect(ttsSuccess.remainingCredits, 8.0);
+        expect(ttsSuccess.isInsufficientCredits, isFalse);
+
+        final ttsInsufficient = TtsResult(
+          success: false,
+          isInsufficientCredits: true,
+          errorMessage:
+              'Insufficient credits to play voice message. You need 2 credits.',
+        );
+        expect(ttsInsufficient.success, isFalse);
+        expect(ttsInsufficient.isInsufficientCredits, isTrue);
+        expect(ttsInsufficient.errorMessage, contains('2 credits'));
+      },
+    );
+
+    test('CallResult parses Bolna call response and credit status', () {
+      final successCall = CallResult(
+        success: true,
+        message: 'Calling +919876543210... You will receive a call shortly!',
+        callId: 'call_123',
+        executionId: 'exec_456',
+        creditBalance: 18.0,
+      );
+      expect(successCall.success, isTrue);
+      expect(successCall.callId, 'call_123');
+      expect(successCall.executionId, 'exec_456');
+      expect(successCall.creditBalance, 18.0);
+      expect(successCall.isInadequateCredits, isFalse);
+
+      final inadequateCall = CallResult(
+        success: false,
+        isInadequateCredits: true,
+        errorMessage: 'Minimum 10 credits required to initiate call.',
+      );
+      expect(inadequateCall.success, isFalse);
+      expect(inadequateCall.isInadequateCredits, isTrue);
+      expect(inadequateCall.errorMessage, contains('10 credits'));
+    });
+
+    testWidgets('CallBottomSheet renders character name, 10 credits badge and inputs', (
+      WidgetTester tester,
+    ) async {
+      await tester.pumpWidget(
+        const MaterialApp(
+          home: Scaffold(
+            body: CallBottomSheet(
+              characterName: 'Maya',
+              characterPhoto: 'https://example.com/maya.png',
+              characterId: 'char_123',
+            ),
+          ),
+        ),
+      );
+
+      expect(find.text('Call with Maya'), findsOneWidget);
+      expect(
+        find.text('Minimum 10 credits required to initiate call'),
+        findsOneWidget,
+      );
+      expect(find.text('+91'), findsOneWidget);
+      expect(find.text('Enter phone number'), findsOneWidget);
+      expect(find.text('Call Maya'), findsOneWidget);
+      expect(find.text('Cancel'), findsOneWidget);
     });
   });
 }

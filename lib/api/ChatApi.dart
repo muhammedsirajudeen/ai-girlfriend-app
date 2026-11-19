@@ -1,6 +1,43 @@
 import 'dart:convert';
+import 'dart:typed_data';
 import 'package:ai_girlfriend/services/ApiClient.dart';
 import 'package:dio/dio.dart';
+
+class TtsResult {
+  final bool success;
+  final Uint8List? audioBytes;
+  final double? remainingCredits;
+  final String? errorMessage;
+  final bool isInsufficientCredits;
+
+  TtsResult({
+    required this.success,
+    this.audioBytes,
+    this.remainingCredits,
+    this.errorMessage,
+    this.isInsufficientCredits = false,
+  });
+}
+
+class CallResult {
+  final bool success;
+  final String? message;
+  final String? callId;
+  final String? executionId;
+  final double? creditBalance;
+  final bool isInadequateCredits;
+  final String? errorMessage;
+
+  CallResult({
+    required this.success,
+    this.message,
+    this.callId,
+    this.executionId,
+    this.creditBalance,
+    this.isInadequateCredits = false,
+    this.errorMessage,
+  });
+}
 
 class ChatMessage {
   final String id;
@@ -141,6 +178,131 @@ class ChatApi {
     } catch (e) {
       print("Api error $e");
       return [];
+    }
+  }
+
+  Future<TtsResult> generateTtsAudio({
+    required String text,
+    required String characterId,
+    required String characterName,
+    required String token,
+  }) async {
+    try {
+      final response = await ApiClient.dio.post(
+        '/chat/tts',
+        data: jsonEncode({
+          'text': text,
+          'characterId': characterId,
+          'characterName': characterName,
+        }),
+        options: Options(
+          headers: {
+            'Authorization': 'Bearer $token',
+            'Content-Type': 'application/json',
+          },
+        ),
+      );
+
+      if (response.statusCode == 200 && response.data != null) {
+        final data = response.data;
+        final base64Str = data['audioBase64'] as String?;
+        if (base64Str != null) {
+          final audioBytes = base64Decode(base64Str);
+          final credits = (data['creditBalance'] as num?)?.toDouble();
+          return TtsResult(
+            success: true,
+            audioBytes: audioBytes,
+            remainingCredits: credits,
+          );
+        }
+      }
+      return TtsResult(
+        success: false,
+        errorMessage:
+            response.data?['message'] ?? 'Failed to generate voice message',
+      );
+    } on DioException catch (e) {
+      if (e.response?.statusCode == 402) {
+        return TtsResult(
+          success: false,
+          isInsufficientCredits: true,
+          errorMessage: e.response?.data?['message'] ??
+              '2 credits required to play voice message.',
+        );
+      }
+      final msg = e.response?.data is Map
+          ? e.response?.data['message']
+          : e.message;
+      return TtsResult(
+        success: false,
+        errorMessage: msg ?? 'Network error generating voice message',
+      );
+    } catch (e) {
+      return TtsResult(
+        success: false,
+        errorMessage: 'Error playing audio: $e',
+      );
+    }
+  }
+
+  Future<CallResult> initiateCall({
+    required String phoneNumber,
+    required String characterId,
+    required String characterName,
+    required String token,
+  }) async {
+    try {
+      final response = await ApiClient.dio.post(
+        '/chat/call',
+        data: jsonEncode({
+          'phoneNumber': phoneNumber,
+          'characterId': characterId,
+          'characterName': characterName,
+        }),
+        options: Options(
+          headers: {
+            'Authorization': 'Bearer $token',
+            'Content-Type': 'application/json',
+          },
+        ),
+      );
+
+      if (response.statusCode == 200 && response.data != null) {
+        final data = response.data;
+        return CallResult(
+          success: true,
+          message: data['message'] ?? 'Call initiated successfully',
+          callId: data['callId']?.toString(),
+          executionId: data['executionId']?.toString(),
+          creditBalance: (data['creditBalance'] as num?)?.toDouble(),
+        );
+      }
+
+      return CallResult(
+        success: false,
+        errorMessage: response.data?['message'] ?? 'Failed to initiate call',
+      );
+    } on DioException catch (e) {
+      if (e.response?.statusCode == 402) {
+        return CallResult(
+          success: false,
+          isInadequateCredits: true,
+          errorMessage: e.response?.data?['message'] ??
+              'Minimum 10 credits required to initiate call.',
+        );
+      }
+      final msg = e.response?.data is Map
+          ? e.response?.data['message']
+          : e.message;
+      return CallResult(
+        success: false,
+        errorMessage: msg ?? 'Network error initiating call',
+      );
+    } catch (e) {
+      return CallResult(
+        success: false,
+        errorMessage: 'Error initiating call: $e',
+      );
     }
   }
 }

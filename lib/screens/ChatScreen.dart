@@ -1,5 +1,7 @@
+import 'dart:typed_data';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
+import 'package:audioplayers/audioplayers.dart';
 import 'package:ai_girlfriend/api/ChatApi.dart';
 import 'package:ai_girlfriend/api/ReportApi.dart';
 import 'package:ai_girlfriend/screens/HomeScreen.dart';
@@ -7,6 +9,8 @@ import 'package:ai_girlfriend/screens/ProfileScreen.dart';
 import 'package:ai_girlfriend/services/StorageService.dart';
 import 'package:ai_girlfriend/widgets/AdRewardDialog.dart';
 import 'package:ai_girlfriend/widgets/ReferralShareDialog.dart';
+import 'package:ai_girlfriend/api/AuthApi.dart';
+import 'package:ai_girlfriend/widgets/CallBottomSheet.dart';
 import 'package:ai_girlfriend/widgets/ReportContentDialog.dart';
 
 class ChatScreen extends StatefulWidget {
@@ -33,6 +37,12 @@ class _ChatScreenState extends State<ChatScreen> with TickerProviderStateMixin {
   final ChatApi _chatApi = ChatApi();
   final ReportApi _reportApi = ReportApi();
 
+  // Audio Playback
+  AudioPlayer? _audioPlayer;
+  int? _playingMessageIndex;
+  int? _loadingVoiceIndex;
+  final Map<int, Uint8List> _audioCache = {};
+
   bool _isLoading = false;
   bool _isLoadingHistory = true; // ✅ New loading state for history
   String _currentAiResponse = "";
@@ -50,6 +60,7 @@ class _ChatScreenState extends State<ChatScreen> with TickerProviderStateMixin {
   void initState() {
     super.initState();
     _initializeAnimations();
+    _initAudioPlayer();
     _setupScrollListener();
     _loadChats(); // ✅ Load existing history
   }
@@ -122,6 +133,30 @@ class _ChatScreenState extends State<ChatScreen> with TickerProviderStateMixin {
     }
   }
 
+  void _initAudioPlayer() {
+    try {
+      _audioPlayer = AudioPlayer();
+      _audioPlayer?.onPlayerComplete.listen((_) {
+        if (mounted) {
+          setState(() {
+            _playingMessageIndex = null;
+          });
+        }
+      });
+      _audioPlayer?.onPlayerStateChanged.listen((state) {
+        if (state == PlayerState.stopped || state == PlayerState.completed) {
+          if (mounted && _playingMessageIndex != null) {
+            setState(() {
+              _playingMessageIndex = null;
+            });
+          }
+        }
+      });
+    } catch (e) {
+      print('Could not initialize AudioPlayer: $e');
+    }
+  }
+
   void _setupScrollListener() {
     _scrollController.addListener(() {
       if (_scrollController.hasClients) {
@@ -134,6 +169,10 @@ class _ChatScreenState extends State<ChatScreen> with TickerProviderStateMixin {
 
   @override
   void dispose() {
+    try {
+      _audioPlayer?.stop();
+      _audioPlayer?.dispose();
+    } catch (_) {}
     _pulseController?.dispose();
     _typingController?.dispose();
     _glowController?.dispose();
@@ -202,22 +241,23 @@ class _ChatScreenState extends State<ChatScreen> with TickerProviderStateMixin {
     }
   }
 
-  void _showCreditPopup() {
+  void _showCreditPopup({String? message}) {
     showDialog(
       context: context,
       builder: (context) => AlertDialog(
         backgroundColor: const Color(0xFF1A0A1A),
         shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(20)),
         title: const Text(
-          "Credits Exhausted 💔",
+          "Credits Required 💔",
           style: TextStyle(
             color: Colors.pinkAccent,
             fontWeight: FontWeight.bold,
           ),
         ),
-        content: const Text(
-          "Your credits have been exhausted. Please recharge to continue chatting!",
-          style: TextStyle(color: Colors.white70),
+        content: Text(
+          message ??
+              "Your credits have been exhausted. Please recharge to continue chatting!",
+          style: const TextStyle(color: Colors.white70),
         ),
         actions: [
           TextButton(
@@ -450,6 +490,79 @@ class _ChatScreenState extends State<ChatScreen> with TickerProviderStateMixin {
     );
   }
 
+  Future<void> _onCallButtonPressed() async {
+    showDialog(
+      context: context,
+      barrierDismissible: false,
+      builder: (ctx) => const Center(
+        child: CircularProgressIndicator(color: Color(0xFFE91E63)),
+      ),
+    );
+
+    User? user;
+    try {
+      user = await RegistrationApis().verifyProfile();
+    } catch (_) {}
+
+    if (mounted) {
+      Navigator.pop(context); // Dismiss loading spinner
+    }
+
+    final currentCredits = user?.creditBalance ?? 0.0;
+
+    if (currentCredits < 10) {
+      _showCreditPopup(
+        message:
+            "Inadequate credits 💔 Minimum 10 credits are needed to initiate calls. Current balance: ${currentCredits.toStringAsFixed(1)}. Please recharge or watch ads to earn free credits!",
+      );
+      return;
+    }
+
+    if (!mounted) return;
+
+    CallBottomSheet.show(
+      context,
+      characterName: widget.characterName,
+      characterPhoto: widget.imageAsset,
+      characterId: widget.id,
+      onInadequateCredits: () {
+        _showCreditPopup(
+          message:
+              "Inadequate credits 💔 Minimum 10 credits are needed to initiate calls. Please recharge or watch ads to earn free credits!",
+        );
+      },
+      onCallInitiated: (result) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(
+            content: Row(
+              children: [
+                const Icon(
+                  Icons.phone_in_talk_rounded,
+                  color: Colors.white,
+                  size: 20,
+                ),
+                const SizedBox(width: 10),
+                Expanded(
+                  child: Text(
+                    result.message ??
+                        "Call initiated! Your phone will ring shortly 📞",
+                    style: const TextStyle(color: Colors.white, fontSize: 13),
+                  ),
+                ),
+              ],
+            ),
+            backgroundColor: const Color(0xFF4CAF50),
+            behavior: SnackBarBehavior.floating,
+            shape: RoundedRectangleBorder(
+              borderRadius: BorderRadius.circular(10),
+            ),
+            duration: const Duration(seconds: 5),
+          ),
+        );
+      },
+    );
+  }
+
   void _reportConversation() {
     String? latestAiMessage;
     for (int i = messages.length - 1; i >= 0; i--) {
@@ -466,6 +579,157 @@ class _ChatScreenState extends State<ChatScreen> with TickerProviderStateMixin {
       characterId: widget.id,
       messageText: latestAiMessage,
     );
+  }
+
+  Future<void> _toggleVoicePlay(int index, String text) async {
+    if (_playingMessageIndex == index) {
+      try {
+        await _audioPlayer?.stop();
+      } catch (_) {}
+      if (mounted) {
+        setState(() => _playingMessageIndex = null);
+      }
+      return;
+    }
+
+    try {
+      await _audioPlayer?.stop();
+    } catch (_) {}
+
+    // Check cached audio first
+    if (_audioCache.containsKey(index)) {
+      if (mounted) {
+        setState(() => _playingMessageIndex = index);
+      }
+      try {
+        await _audioPlayer?.play(BytesSource(_audioCache[index]!));
+      } catch (e) {
+        if (mounted) {
+          setState(() => _playingMessageIndex = null);
+          ScaffoldMessenger.of(context).showSnackBar(
+            SnackBar(
+              content: Text("Error playing audio: $e"),
+              backgroundColor: Colors.redAccent,
+            ),
+          );
+        }
+      }
+      return;
+    }
+
+    if (mounted) {
+      setState(() => _loadingVoiceIndex = index);
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(
+          content: Row(
+            children: [
+              Icon(
+                Icons.record_voice_over_rounded,
+                color: Colors.white,
+                size: 18,
+              ),
+              SizedBox(width: 8),
+              Text("Using your 2 credits to speak..."),
+            ],
+          ),
+          backgroundColor: Color(0xFFE91E63),
+          duration: Duration(seconds: 2),
+          behavior: SnackBarBehavior.floating,
+        ),
+      );
+    }
+
+    try {
+      final token = await TokenStorage.getToken();
+      if (token == null || token.isEmpty) {
+        if (mounted) {
+          setState(() => _loadingVoiceIndex = null);
+          ScaffoldMessenger.of(context).showSnackBar(
+            const SnackBar(content: Text("Please login to play voice")),
+          );
+        }
+        return;
+      }
+
+      final result = await _chatApi.generateTtsAudio(
+        text: text,
+        characterId: widget.id,
+        characterName: widget.characterName,
+        token: token,
+      );
+
+      if (!mounted) return;
+      setState(() => _loadingVoiceIndex = null);
+
+      if (result.isInsufficientCredits) {
+        _showCreditPopup(
+          message:
+              "You need 2 credits to play this voice message. Please recharge or watch an ad to earn free credits!",
+        );
+        return;
+      }
+
+      if (!result.success || result.audioBytes == null) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(
+            content: Text(
+              result.errorMessage ?? "Failed to play voice message",
+            ),
+            backgroundColor: Colors.redAccent,
+          ),
+        );
+        return;
+      }
+
+      _audioCache[index] = result.audioBytes!;
+      if (mounted) {
+        setState(() => _playingMessageIndex = index);
+      }
+
+      try {
+        await _audioPlayer?.play(BytesSource(result.audioBytes!));
+      } catch (playErr) {
+        print("Audio playback error: $playErr");
+      }
+
+      if (mounted && result.remainingCredits != null) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(
+            content: Row(
+              children: [
+                const Icon(
+                  Icons.volume_up_rounded,
+                  color: Colors.white,
+                  size: 18,
+                ),
+                const SizedBox(width: 8),
+                Expanded(
+                  child: Text(
+                    "Using your 2 credits • Voice playing 💕 (Balance: ${result.remainingCredits?.toStringAsFixed(1)})",
+                  ),
+                ),
+              ],
+            ),
+            backgroundColor: const Color(0xFFE91E63),
+            duration: const Duration(seconds: 3),
+            behavior: SnackBarBehavior.floating,
+          ),
+        );
+      }
+    } catch (e) {
+      if (mounted) {
+        setState(() {
+          _loadingVoiceIndex = null;
+          _playingMessageIndex = null;
+        });
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(
+            content: Text("Could not play audio: $e"),
+            backgroundColor: Colors.redAccent,
+          ),
+        );
+      }
+    }
   }
 
   void _copyMessage(String text) {
@@ -487,114 +751,192 @@ class _ChatScreenState extends State<ChatScreen> with TickerProviderStateMixin {
   ) {
     final reaction = msg["reaction"] as String?;
     final isReported = msg["isReported"] == true;
+    final isPlaying = _playingMessageIndex == index;
+    final isLoadingVoice = _loadingVoiceIndex == index;
 
     return Padding(
       padding: const EdgeInsets.only(left: 4, top: 2, bottom: 6),
-      child: Row(
-        mainAxisSize: MainAxisSize.min,
-        children: [
-          // Like Button
-          Material(
-            color: Colors.transparent,
-            child: InkWell(
-              onTap: () => _toggleReaction(index, 'like'),
-              borderRadius: BorderRadius.circular(12),
-              child: Padding(
-                padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 4),
-                child: Icon(
-                  reaction == 'like'
-                      ? Icons.thumb_up_rounded
-                      : Icons.thumb_up_outlined,
-                  size: 15,
-                  color: reaction == 'like'
-                      ? const Color(0xFFE91E63)
-                      : Colors.white54,
-                ),
-              ),
-            ),
-          ),
-          const SizedBox(width: 2),
-          // Dislike Button
-          Material(
-            color: Colors.transparent,
-            child: InkWell(
-              onTap: () => _toggleReaction(index, 'dislike'),
-              borderRadius: BorderRadius.circular(12),
-              child: Padding(
-                padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 4),
-                child: Icon(
-                  reaction == 'dislike'
-                      ? Icons.thumb_down_rounded
-                      : Icons.thumb_down_outlined,
-                  size: 15,
-                  color: reaction == 'dislike'
-                      ? const Color(0xFFE91E63)
-                      : Colors.white54,
-                ),
-              ),
-            ),
-          ),
-          const SizedBox(width: 4),
-          // Report Button
-          Material(
-            color: Colors.transparent,
-            child: InkWell(
-              onTap: () => _reportMessage(index),
-              borderRadius: BorderRadius.circular(12),
-              child: Container(
-                padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
-                decoration: BoxDecoration(
-                  color: isReported
-                      ? Colors.red.withOpacity(0.2)
-                      : Colors.white.withOpacity(0.08),
-                  borderRadius: BorderRadius.circular(10),
-                  border: Border.all(
-                    color: isReported
-                        ? Colors.redAccent.withOpacity(0.6)
-                        : Colors.white.withOpacity(0.14),
-                    width: 0.8,
+      child: SingleChildScrollView(
+        scrollDirection: Axis.horizontal,
+        child: Row(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            // Like Button
+            Material(
+              color: Colors.transparent,
+              child: InkWell(
+                onTap: () => _toggleReaction(index, 'like'),
+                borderRadius: BorderRadius.circular(12),
+                child: Padding(
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 6,
+                    vertical: 4,
+                  ),
+                  child: Icon(
+                    reaction == 'like'
+                        ? Icons.thumb_up_rounded
+                        : Icons.thumb_up_outlined,
+                    size: 15,
+                    color: reaction == 'like'
+                        ? const Color(0xFFE91E63)
+                        : Colors.white54,
                   ),
                 ),
-                child: Row(
-                  mainAxisSize: MainAxisSize.min,
-                  children: [
-                    Icon(
-                      isReported ? Icons.flag_rounded : Icons.flag_outlined,
-                      size: 13,
-                      color: isReported ? Colors.redAccent : Colors.white70,
+              ),
+            ),
+            const SizedBox(width: 2),
+            // Dislike Button
+            Material(
+              color: Colors.transparent,
+              child: InkWell(
+                onTap: () => _toggleReaction(index, 'dislike'),
+                borderRadius: BorderRadius.circular(12),
+                child: Padding(
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 6,
+                    vertical: 4,
+                  ),
+                  child: Icon(
+                    reaction == 'dislike'
+                        ? Icons.thumb_down_rounded
+                        : Icons.thumb_down_outlined,
+                    size: 15,
+                    color: reaction == 'dislike'
+                        ? const Color(0xFFE91E63)
+                        : Colors.white54,
+                  ),
+                ),
+              ),
+            ),
+            const SizedBox(width: 4),
+            // Voice / Speak Button (1.5 credits)
+            Material(
+              color: Colors.transparent,
+              child: InkWell(
+                onTap: isLoadingVoice
+                    ? null
+                    : () => _toggleVoicePlay(index, text),
+                borderRadius: BorderRadius.circular(12),
+                child: Container(
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 8,
+                    vertical: 3,
+                  ),
+                  decoration: BoxDecoration(
+                    color: isPlaying
+                        ? const Color(0xFFE91E63).withOpacity(0.25)
+                        : Colors.white.withOpacity(0.08),
+                    borderRadius: BorderRadius.circular(10),
+                    border: Border.all(
+                      color: isPlaying
+                          ? const Color(0xFFE91E63)
+                          : Colors.white.withOpacity(0.14),
+                      width: 0.8,
                     ),
-                    const SizedBox(width: 4),
-                    Text(
-                      isReported ? "Reported" : "Report",
-                      style: TextStyle(
-                        fontSize: 11,
-                        fontWeight: FontWeight.w600,
+                  ),
+                  child: Row(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      if (isLoadingVoice)
+                        const SizedBox(
+                          width: 12,
+                          height: 12,
+                          child: CircularProgressIndicator(
+                            strokeWidth: 1.5,
+                            color: Color(0xFFE91E63),
+                          ),
+                        )
+                      else
+                        Icon(
+                          isPlaying
+                              ? Icons.stop_rounded
+                              : Icons.volume_up_rounded,
+                          size: 14,
+                          color: isPlaying
+                              ? const Color(0xFFE91E63)
+                              : Colors.white70,
+                        ),
+                      const SizedBox(width: 4),
+                      Text(
+                        isPlaying ? "Stop" : "Speak (2)",
+                        style: TextStyle(
+                          fontSize: 11,
+                          fontWeight: FontWeight.w600,
+                          color: isPlaying
+                              ? const Color(0xFFE91E63)
+                              : Colors.white70,
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+              ),
+            ),
+            const SizedBox(width: 4),
+            // Report Button
+            Material(
+              color: Colors.transparent,
+              child: InkWell(
+                onTap: () => _reportMessage(index),
+                borderRadius: BorderRadius.circular(12),
+                child: Container(
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 8,
+                    vertical: 3,
+                  ),
+                  decoration: BoxDecoration(
+                    color: isReported
+                        ? Colors.red.withOpacity(0.2)
+                        : Colors.white.withOpacity(0.08),
+                    borderRadius: BorderRadius.circular(10),
+                    border: Border.all(
+                      color: isReported
+                          ? Colors.redAccent.withOpacity(0.6)
+                          : Colors.white.withOpacity(0.14),
+                      width: 0.8,
+                    ),
+                  ),
+                  child: Row(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      Icon(
+                        isReported ? Icons.flag_rounded : Icons.flag_outlined,
+                        size: 13,
                         color: isReported ? Colors.redAccent : Colors.white70,
                       ),
-                    ),
-                  ],
+                      const SizedBox(width: 4),
+                      Text(
+                        isReported ? "Reported" : "Report",
+                        style: TextStyle(
+                          fontSize: 11,
+                          fontWeight: FontWeight.w600,
+                          color: isReported ? Colors.redAccent : Colors.white70,
+                        ),
+                      ),
+                    ],
+                  ),
                 ),
               ),
             ),
-          ),
-          const SizedBox(width: 4),
-          // Copy Button
-          Material(
-            color: Colors.transparent,
-            child: InkWell(
-              onTap: () => _copyMessage(text),
-              borderRadius: BorderRadius.circular(12),
-              child: const Padding(
-                padding: EdgeInsets.symmetric(horizontal: 6, vertical: 4),
-                child: Icon(
-                  Icons.copy_rounded,
-                  size: 14,
-                  color: Colors.white54,
+            const SizedBox(width: 4),
+            // Copy Button
+            Material(
+              color: Colors.transparent,
+              child: InkWell(
+                onTap: () => _copyMessage(text),
+                borderRadius: BorderRadius.circular(12),
+                child: const Padding(
+                  padding: EdgeInsets.symmetric(horizontal: 6, vertical: 4),
+                  child: Icon(
+                    Icons.copy_rounded,
+                    size: 14,
+                    color: Colors.white54,
+                  ),
                 ),
               ),
             ),
-          ),
-        ],
+          ],
+        ),
       ),
     );
   }
@@ -626,59 +968,65 @@ class _ChatScreenState extends State<ChatScreen> with TickerProviderStateMixin {
                             ? CrossAxisAlignment.end
                             : CrossAxisAlignment.start,
                         children: [
-                          Container(
-                            margin: const EdgeInsets.symmetric(vertical: 4),
-                            constraints: BoxConstraints(
-                              maxWidth: MediaQuery.of(context).size.width * 0.75,
-                            ),
-                            padding: const EdgeInsets.symmetric(
-                              vertical: 12,
-                              horizontal: 16,
-                            ),
-                            decoration: BoxDecoration(
-                              gradient: isUser
-                                  ? const LinearGradient(
-                                      colors: [
-                                        Color(0xFFE91E63),
-                                        Color(0xFFAD1457),
-                                      ],
-                                      begin: Alignment.topLeft,
-                                      end: Alignment.bottomRight,
-                                    )
-                                  : const LinearGradient(
-                                      colors: [
-                                        Color(0xFF4A148C),
-                                        Color(0xFF7B1FA2),
-                                      ],
-                                      begin: Alignment.topLeft,
-                                      end: Alignment.bottomRight,
-                                    ),
-                              borderRadius: BorderRadius.only(
-                                topLeft: const Radius.circular(20),
-                                topRight: const Radius.circular(20),
-                                bottomLeft: Radius.circular(isUser ? 20 : 4),
-                                bottomRight: Radius.circular(isUser ? 4 : 20),
+                          GestureDetector(
+                            onLongPress: isUser
+                                ? () => _copyMessage(text)
+                                : () => _reportMessage(index),
+                            child: Container(
+                              margin: const EdgeInsets.symmetric(vertical: 4),
+                              constraints: BoxConstraints(
+                                maxWidth:
+                                    MediaQuery.of(context).size.width * 0.75,
                               ),
-                              boxShadow: [
-                                BoxShadow(
-                                  color: isUser
-                                      ? Colors.pink.withOpacity(0.2)
-                                      : Colors.purple.withOpacity(0.2),
-                                  offset: const Offset(0, 2),
-                                  blurRadius: 8,
+                              padding: const EdgeInsets.symmetric(
+                                vertical: 12,
+                                horizontal: 16,
+                              ),
+                              decoration: BoxDecoration(
+                                gradient: isUser
+                                    ? const LinearGradient(
+                                        colors: [
+                                          Color(0xFFE91E63),
+                                          Color(0xFFAD1457),
+                                        ],
+                                        begin: Alignment.topLeft,
+                                        end: Alignment.bottomRight,
+                                      )
+                                    : const LinearGradient(
+                                        colors: [
+                                          Color(0xFF4A148C),
+                                          Color(0xFF7B1FA2),
+                                        ],
+                                        begin: Alignment.topLeft,
+                                        end: Alignment.bottomRight,
+                                      ),
+                                borderRadius: BorderRadius.only(
+                                  topLeft: const Radius.circular(20),
+                                  topRight: const Radius.circular(20),
+                                  bottomLeft: Radius.circular(isUser ? 20 : 4),
+                                  bottomRight: Radius.circular(isUser ? 4 : 20),
                                 ),
-                              ],
-                            ),
-                            child: text.isEmpty && !isUser
-                                ? _buildTypingIndicator()
-                                : Text(
-                                    text,
-                                    style: const TextStyle(
-                                      color: Colors.white,
-                                      fontSize: 15,
-                                      height: 1.3,
-                                    ),
+                                boxShadow: [
+                                  BoxShadow(
+                                    color: isUser
+                                        ? Colors.pink.withOpacity(0.2)
+                                        : Colors.purple.withOpacity(0.2),
+                                    offset: const Offset(0, 2),
+                                    blurRadius: 8,
                                   ),
+                                ],
+                              ),
+                              child: text.isEmpty && !isUser
+                                  ? _buildTypingIndicator()
+                                  : Text(
+                                      text,
+                                      style: const TextStyle(
+                                        color: Colors.white,
+                                        fontSize: 15,
+                                        height: 1.3,
+                                      ),
+                                    ),
+                            ),
                           ),
                           if (!isUser && text.isNotEmpty)
                             _buildAiMessageActions(index, msg, text),
@@ -926,13 +1274,59 @@ class _ChatScreenState extends State<ChatScreen> with TickerProviderStateMixin {
               overflow: TextOverflow.ellipsis,
             ),
           ),
+          // Call Button (10 credits)
+          Material(
+            color: Colors.transparent,
+            child: InkWell(
+              borderRadius: BorderRadius.circular(16),
+              onTap: _onCallButtonPressed,
+              child: Container(
+                padding: const EdgeInsets.symmetric(
+                  horizontal: 10,
+                  vertical: 6,
+                ),
+                decoration: BoxDecoration(
+                  gradient: const LinearGradient(
+                    colors: [Color(0xFFE91E63), Color(0xFFC2185B)],
+                  ),
+                  borderRadius: BorderRadius.circular(16),
+                  boxShadow: [
+                    BoxShadow(
+                      color: const Color(0xFFE91E63).withOpacity(0.35),
+                      blurRadius: 6,
+                      offset: const Offset(0, 2),
+                    ),
+                  ],
+                ),
+                child: const Row(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    Icon(Icons.call_rounded, color: Colors.white, size: 14),
+                    SizedBox(width: 4),
+                    Text(
+                      "Call",
+                      style: TextStyle(
+                        color: Colors.white,
+                        fontSize: 12,
+                        fontWeight: FontWeight.bold,
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+            ),
+          ),
+          const SizedBox(width: 8),
           Material(
             color: Colors.transparent,
             child: InkWell(
               borderRadius: BorderRadius.circular(20),
               onTap: _reportConversation,
               child: Container(
-                padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
+                padding: const EdgeInsets.symmetric(
+                  horizontal: 10,
+                  vertical: 6,
+                ),
                 decoration: BoxDecoration(
                   color: Colors.pink.withOpacity(0.15),
                   borderRadius: BorderRadius.circular(16),

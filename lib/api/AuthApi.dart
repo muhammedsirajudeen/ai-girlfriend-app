@@ -232,8 +232,10 @@ class AuthResponse {
 class RegistrationApis {
   Future<AuthResponse> loginUser(String identifier, String password) async {
     try {
+      final trimmedIdentifier = identifier.trim();
       final data = json.encode({
-        "identifier": identifier.trim(),
+        "identifier": trimmedIdentifier,
+        "username": trimmedIdentifier,
         "password": password,
       });
 
