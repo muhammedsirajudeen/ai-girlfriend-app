@@ -15,7 +15,7 @@ export interface ICall {
     durationMinutes?: number;
     creditsDeducted?: number;
     ratePerMinute?: number;
-    metadata?: Record<string, any>;
+    metadata?: Record<string, unknown>;
 }
 
 export interface ICallDocument extends ICall, Document {

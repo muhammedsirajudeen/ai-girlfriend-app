@@ -3,13 +3,6 @@ import User from "@/models/User";
 import Payment from "@/models/Payment";
 import connectDB from "@/helper/connect-db";
 
-// Credit mapping based on product IDs
-const CREDIT_MAPPING: Record<string, number> = {
-    "pdt_0NUZKUv5mk29axcAcecLT": 50,   // 39 rupee plan
-    "pdt_0NUZKar5kN26VvqoSCPW7": 100,  // 99 rupee plan
-    "pdt_0NUZKhBEJFZfVhgzJVwD0": 200,  // 199 rupee plan
-};
-
 // Type definitions for webhook payload
 interface WebhookPaymentData {
     payment_id?: string;

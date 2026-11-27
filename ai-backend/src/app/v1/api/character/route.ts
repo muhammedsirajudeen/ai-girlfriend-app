@@ -1,7 +1,5 @@
 import { withLoggingAndErrorHandling } from "@/decorator/dbDecorator";
-import { verifyToken } from "@/helper/jwt-helper";
 import getUserGivenAccessToken from "@/helper/userHelper";
-import User, { IUserDocument } from "@/models/User";
 import UserCharacter from "@/models/UserCharacter";
 import { NextRequest, NextResponse } from "next/server";
 

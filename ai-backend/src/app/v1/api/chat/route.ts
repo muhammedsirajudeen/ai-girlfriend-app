@@ -4,7 +4,7 @@ import User, { IUserDocument } from "@/models/User";
 import { GoogleGenerativeAI } from "@google/generative-ai";
 import { withLoggingAndErrorHandling } from "@/decorator/dbDecorator";
 import Message from "@/models/Chat";
-import UserCharacter, { IUserCharacter } from "@/models/UserCharacter";
+import UserCharacter from "@/models/UserCharacter";
 
 // --- Initialize Gemini model once ---
 const genAI = new GoogleGenerativeAI(process.env.GEMINI_KEY as string);

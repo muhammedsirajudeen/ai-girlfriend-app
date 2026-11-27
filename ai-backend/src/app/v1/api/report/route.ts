@@ -36,7 +36,7 @@ async function reportHandler(req: NextRequest) {
 
     // If messageId is valid, update Message document if appropriate
     if (messageId && mongoose.Types.ObjectId.isValid(messageId)) {
-      const updateData: { [key: string]: any } = {};
+      const updateData: { isReported?: boolean; reaction?: string } = {};
       if (reportType === "offensive_content") {
         updateData.isReported = true;
       }

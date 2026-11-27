@@ -26,6 +26,15 @@ function cleanTextForSpeech(raw: string): string {
     return cleaned.length > 0 ? cleaned : raw.trim();
 }
 
+class TTSError extends Error {
+    status: number;
+    constructor(message: string, status: number) {
+        super(message);
+        this.status = status;
+        this.name = "TTSError";
+    }
+}
+
 async function fetchElevenLabsTTS(text: string, voiceId: string, apiKey: string): Promise<Buffer> {
     const url = `https://api.elevenlabs.io/v1/text-to-speech/${voiceId}`;
     const response = await fetch(url, {
@@ -47,9 +56,7 @@ async function fetchElevenLabsTTS(text: string, voiceId: string, apiKey: string)
 
     if (!response.ok) {
         const errorText = await response.text();
-        const error = new Error(`ElevenLabs error: ${response.status} - ${errorText}`);
-        (error as any).status = response.status;
-        throw error;
+        throw new TTSError(`ElevenLabs error: ${response.status} - ${errorText}`, response.status);
     }
 
     const arrayBuffer = await response.arrayBuffer();
@@ -96,22 +103,25 @@ async function ttsHandler(req: NextRequest) {
     let audioBuffer: Buffer;
     try {
         audioBuffer = await fetchElevenLabsTTS(textToSpeak, primaryVoiceId, apiKey);
-    } catch (err: any) {
-        if (err.status === 402 || err.status === 404 || primaryVoiceId !== fallbackVoiceId) {
+    } catch (err: unknown) {
+        const status = err instanceof TTSError ? err.status : undefined;
+        const errMsg = err instanceof Error ? err.message : String(err);
+        if (status === 402 || status === 404 || primaryVoiceId !== fallbackVoiceId) {
             console.warn(
-                `Primary voice ${primaryVoiceId} failed (status: ${err.status}), falling back to ${fallbackVoiceId}`
+                `Primary voice ${primaryVoiceId} failed (status: ${status}), falling back to ${fallbackVoiceId}`
             );
             try {
                 audioBuffer = await fetchElevenLabsTTS(textToSpeak, fallbackVoiceId, apiKey);
-            } catch (fallbackErr: any) {
-                console.error("Fallback TTS also failed:", fallbackErr.message);
+            } catch (fallbackErr: unknown) {
+                const fallbackMsg = fallbackErr instanceof Error ? fallbackErr.message : String(fallbackErr);
+                console.error("Fallback TTS also failed:", fallbackMsg);
                 return NextResponse.json(
                     { message: "Failed to generate audio voice message" },
                     { status: 502 }
                 );
             }
         } else {
-            console.error("TTS generation error:", err.message);
+            console.error("TTS generation error:", errMsg);
             return NextResponse.json(
                 { message: "Failed to generate audio voice message" },
                 { status: 502 }
