@@ -17,7 +17,9 @@ import 'package:ai_girlfriend/services/ShorebirdService.dart';
 import 'package:ai_girlfriend/widgets/ReportContentDialog.dart';
 import 'package:ai_girlfriend/widgets/ReportBugDialog.dart';
 import 'package:ai_girlfriend/widgets/CallBottomSheet.dart';
+import 'package:ai_girlfriend/widgets/ComingSoonModal.dart';
 import 'package:ai_girlfriend/api/ChatApi.dart';
+import 'package:ai_girlfriend/services/CreditService.dart';
 
 void main() {
   group('User Model Tests', () {
@@ -414,10 +416,15 @@ void main() {
     test(
       'PlayStoreConfig maps plans to valid Google Play in-app product IDs',
       () {
+        expect(PlayStoreConfig.getProductId("50"), "credits_50");
+        expect(PlayStoreConfig.getProductId("100"), "credits_100");
+        expect(PlayStoreConfig.getProductId("200"), "credits_200");
         expect(PlayStoreConfig.getProductId("39"), "credits_50");
         expect(PlayStoreConfig.getProductId("99"), "credits_100");
         expect(PlayStoreConfig.getProductId("199"), "credits_200");
-        expect(PlayStoreConfig.hasProductId("39"), isTrue);
+        expect(PlayStoreConfig.hasProductId("50"), isTrue);
+        expect(PlayStoreConfig.hasProductId("100"), isTrue);
+        expect(PlayStoreConfig.hasProductId("200"), isTrue);
         expect(PlayStoreConfig.hasProductId("9999"), isFalse);
 
         expect(PlayStoreConfig.productCredits["credits_50"], 50);
@@ -675,6 +682,90 @@ void main() {
       expect(find.text('Enter phone number'), findsOneWidget);
       expect(find.text('Call Maya'), findsOneWidget);
       expect(find.text('Cancel'), findsOneWidget);
+    });
+
+    testWidgets('ComingSoonModal supports custom title, description and icon', (
+      WidgetTester tester,
+    ) async {
+      await tester.pumpWidget(
+        const MaterialApp(
+          home: Scaffold(
+            body: ComingSoonModal(
+              title: 'Coming Soon!',
+              description:
+                  'Voice call feature with Maya\nwill be available soon.',
+              icon: Icons.phone_in_talk_rounded,
+            ),
+          ),
+        ),
+      );
+
+      expect(find.text('Coming Soon!'), findsOneWidget);
+      expect(
+        find.text('Voice call feature with Maya\nwill be available soon.'),
+        findsOneWidget,
+      );
+      expect(find.byIcon(Icons.phone_in_talk_rounded), findsOneWidget);
+      expect(find.text('Got it!'), findsOneWidget);
+    });
+
+    testWidgets('ComingSoonModal.show displays bottom sheet and pops on button tap', (
+      WidgetTester tester,
+    ) async {
+      await tester.pumpWidget(
+        MaterialApp(
+          home: Scaffold(
+            body: Builder(
+              builder: (context) => ElevatedButton(
+                onPressed: () => ComingSoonModal.show(
+                  context,
+                  title: 'New Feature!',
+                  description: 'This is coming soon.',
+                  icon: Icons.star_rounded,
+                ),
+                child: const Text('Open Sheet'),
+              ),
+            ),
+          ),
+        ),
+      );
+
+      await tester.tap(find.text('Open Sheet'));
+      await tester.pumpAndSettle();
+
+      expect(find.text('New Feature!'), findsOneWidget);
+      expect(find.text('This is coming soon.'), findsOneWidget);
+      expect(find.byIcon(Icons.star_rounded), findsOneWidget);
+
+      await tester.tap(find.text('Got it!'));
+      await tester.pumpAndSettle();
+
+      expect(find.text('New Feature!'), findsNothing);
+    });
+
+    test('CreditService updates balance, notifies listeners, and handles payment lifecycle', () {
+      final service = CreditService.instance;
+      double? notifiedBalance;
+      bool? notifiedProcessing;
+
+      service.creditsNotifier.addListener(() {
+        notifiedBalance = service.creditsNotifier.value;
+      });
+      service.paymentProcessingNotifier.addListener(() {
+        notifiedProcessing = service.paymentProcessingNotifier.value;
+      });
+
+      service.updateCredits(100.0);
+      expect(service.creditsNotifier.value, 100.0);
+      expect(notifiedBalance, 100.0);
+
+      service.notifyPaymentInitiated();
+      expect(service.paymentProcessingNotifier.value, isTrue);
+      expect(notifiedProcessing, isTrue);
+
+      service.updatePaymentProcessing(false);
+      expect(service.paymentProcessingNotifier.value, isFalse);
+      expect(notifiedProcessing, isFalse);
     });
   });
 }

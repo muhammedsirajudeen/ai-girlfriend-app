@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import 'package:in_app_purchase/in_app_purchase.dart';
 import 'package:ai_girlfriend/api/PlayStoreApi.dart';
 import 'package:ai_girlfriend/entity/PlayStoreConfig.dart';
+import 'package:ai_girlfriend/services/CreditService.dart';
 
 class PlayStoreService {
   static final PlayStoreService _instance = PlayStoreService._internal();
@@ -166,6 +167,7 @@ class PlayStoreService {
         );
       }
 
+      CreditService.instance.updateCredits(res.creditBalance);
       _onPurchaseSuccess?.call(res.creditBalance);
     } catch (e) {
       debugPrint("❌ Failed to verify purchase with backend: $e");
@@ -247,7 +249,8 @@ class PlayStoreService {
                     ),
                   );
                 }
-                _onPurchaseSuccess?.call(res.creditBalance);
+                CreditService.instance.updateCredits(res.creditBalance);
+      _onPurchaseSuccess?.call(res.creditBalance);
               } catch (e) {
                 if (context.mounted) {
                   ScaffoldMessenger.of(context).showSnackBar(

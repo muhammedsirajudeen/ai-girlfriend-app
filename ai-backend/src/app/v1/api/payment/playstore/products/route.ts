@@ -6,16 +6,16 @@ export async function GET() {
         {
             productId: "credits_50",
             credits: 50,
-            amount: 39,
+            amount: 50,
             title: "50 Credits Pack",
             currency: "INR",
             popular: true,
-            discount: "22% OFF",
+            discount: "POPULAR",
         },
         {
             productId: "credits_100",
             credits: 100,
-            amount: 99,
+            amount: 100,
             title: "100 Credits Pack",
             currency: "INR",
             popular: false,
@@ -23,7 +23,7 @@ export async function GET() {
         {
             productId: "credits_200",
             credits: 200,
-            amount: 199,
+            amount: 200,
             title: "200 Credits Pack",
             currency: "INR",
             popular: false,

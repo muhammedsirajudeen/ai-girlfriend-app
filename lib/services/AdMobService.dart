@@ -3,6 +3,7 @@ import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:google_mobile_ads/google_mobile_ads.dart';
 import 'package:ai_girlfriend/api/AuthApi.dart';
+import 'package:ai_girlfriend/services/CreditService.dart';
 
 /// Google Mobile Ads (AdMob) Service for Arikil | Malayalam AI Friend
 /// Handles SDK initialization, preloading, and showing Rewarded Ads for free user credits.
@@ -223,6 +224,7 @@ class AdMobService {
           final result = await _api.claimAdReward();
           if (result != null) {
             final double newBalance = result['creditBalance'] as double;
+            CreditService.instance.updateCredits(newBalance);
             final double earned = result['creditsEarned'] as double;
             onSuccess(newBalance, earned);
           } else {

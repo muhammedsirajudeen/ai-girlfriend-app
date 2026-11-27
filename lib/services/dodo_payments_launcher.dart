@@ -1,4 +1,5 @@
 import 'package:url_launcher/url_launcher.dart';
+import 'package:ai_girlfriend/services/CreditService.dart';
 
 enum DodoPaymentResult { success, launchFailed }
 
@@ -16,6 +17,7 @@ class DodoPaymentsLauncher {
       );
 
       if (launched) {
+        CreditService.instance.notifyPaymentInitiated();
         return DodoPaymentResult.success;
       }
 
@@ -27,6 +29,7 @@ class DodoPaymentsLauncher {
         );
         
         if (launched) {
+          CreditService.instance.notifyPaymentInitiated();
           return DodoPaymentResult.success;
         }
       }

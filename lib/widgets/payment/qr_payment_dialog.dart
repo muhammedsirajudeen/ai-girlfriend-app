@@ -9,6 +9,7 @@ import 'package:ai_girlfriend/widgets/instruction_widget.dart';
 import 'package:ai_girlfriend/widgets/payment/payment_details_widget.dart';
 import 'package:ai_girlfriend/widgets/payment/qr_code_widget.dart';
 import 'package:ai_girlfriend/widgets/payment/ui_apps_grid.dart';
+import 'package:ai_girlfriend/services/CreditService.dart';
 import 'package:flutter/material.dart';
 
 class QRPaymentDialog extends StatefulWidget {
@@ -114,6 +115,7 @@ class _QRPaymentDialogState extends State<QRPaymentDialog>
         case LaunchResult.success:
           _showSnackBar("🚀 Opening ${app.name}...", isError: false);
           widget.onPaymentInitiated();
+          CreditService.instance.notifyPaymentInitiated();
           Navigator.of(context).pop();
           break;
 

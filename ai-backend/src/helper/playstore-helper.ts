@@ -8,21 +8,24 @@ export interface PlayStoreProductConfig {
 }
 
 export const PLAYSTORE_PRODUCTS: Record<string, { credits: number; amount: number; title: string }> = {
-    "credits_50": { credits: 50, amount: 39, title: "50 Credits Pack" },
-    "credits_100": { credits: 100, amount: 99, title: "100 Credits Pack" },
-    "credits_200": { credits: 200, amount: 199, title: "200 Credits Pack" },
-    // Amount-based aliases
-    "credits_39": { credits: 50, amount: 39, title: "50 Credits Pack" },
-    "credits_99": { credits: 100, amount: 99, title: "100 Credits Pack" },
-    "credits_199": { credits: 200, amount: 199, title: "200 Credits Pack" },
+    "credits_50": { credits: 50, amount: 50, title: "50 Credits Pack" },
+    "credits_100": { credits: 100, amount: 100, title: "100 Credits Pack" },
+    "credits_200": { credits: 200, amount: 200, title: "200 Credits Pack" },
+    // Amount-based aliases (50, 100, 200 and legacy 39, 99, 199)
+    "credits_50_plan": { credits: 50, amount: 50, title: "50 Credits Pack" },
+    "credits_100_plan": { credits: 100, amount: 100, title: "100 Credits Pack" },
+    "credits_200_plan": { credits: 200, amount: 200, title: "200 Credits Pack" },
+    "credits_39": { credits: 50, amount: 50, title: "50 Credits Pack" },
+    "credits_99": { credits: 100, amount: 100, title: "100 Credits Pack" },
+    "credits_199": { credits: 200, amount: 200, title: "200 Credits Pack" },
     // Package-prefixed aliases
-    "com.ciltriq.arikil.credits_50": { credits: 50, amount: 39, title: "50 Credits Pack" },
-    "com.ciltriq.arikil.credits_100": { credits: 100, amount: 99, title: "100 Credits Pack" },
-    "com.ciltriq.arikil.credits_200": { credits: 200, amount: 199, title: "200 Credits Pack" },
+    "com.ciltriq.arikil.credits_50": { credits: 50, amount: 50, title: "50 Credits Pack" },
+    "com.ciltriq.arikil.credits_100": { credits: 100, amount: 100, title: "100 Credits Pack" },
+    "com.ciltriq.arikil.credits_200": { credits: 200, amount: 200, title: "200 Credits Pack" },
     // Legacy Dodo IDs mapping for backward compatibility
-    "pdt_0NUZKUv5mk29axcAcecLT": { credits: 50, amount: 39, title: "50 Credits Pack" },
-    "pdt_0NUZKar5kN26VvqoSCPW7": { credits: 100, amount: 99, title: "100 Credits Pack" },
-    "pdt_0NUZKhBEJFZfVhgzJVwD0": { credits: 200, amount: 199, title: "200 Credits Pack" },
+    "pdt_0NUZKUv5mk29axcAcecLT": { credits: 50, amount: 50, title: "50 Credits Pack" },
+    "pdt_0NUZKar5kN26VvqoSCPW7": { credits: 100, amount: 100, title: "100 Credits Pack" },
+    "pdt_0NUZKhBEJFZfVhgzJVwD0": { credits: 200, amount: 200, title: "200 Credits Pack" },
 };
 
 /**

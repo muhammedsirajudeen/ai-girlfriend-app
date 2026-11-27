@@ -6,9 +6,13 @@ class PlayStoreConfig {
 
   // Product ID mapping for recharge amounts
   static const Map<String, String> productIds = {
-    "39": product50Credits,   // 39 rupee plan -> 50 credits
-    "99": product100Credits,  // 99 rupee plan -> 100 credits
-    "199": product200Credits, // 199 rupee plan -> 200 credits
+    "50": product50Credits,   // 50 rupee plan -> 50 credits
+    "100": product100Credits, // 100 rupee plan -> 100 credits
+    "200": product200Credits, // 200 rupee plan -> 200 credits
+    // Backward compatibility mappings
+    "39": product50Credits,
+    "99": product100Credits,
+    "199": product200Credits,
   };
 
   static const Map<String, int> productCredits = {

@@ -6,6 +6,7 @@ import 'package:ai_girlfriend/widgets/UtilityWidgets.dart';
 import 'package:flutter/material.dart';
 import 'package:ai_girlfriend/api/AuthApi.dart';
 import 'package:ai_girlfriend/main.dart';
+import 'package:ai_girlfriend/services/CreditService.dart';
 
 class HomePageWidget extends StatefulWidget {
   final List<Character> characters;
@@ -31,16 +32,31 @@ class _HomePageWidgetState extends State<HomePageWidget>
   double _credits = 0;
   final _RegistrationApis = RegistrationApis();
 
+  void _onCreditsChanged() {
+    if (mounted) {
+      setState(() {
+        _credits = CreditService.instance.creditsNotifier.value;
+      });
+    }
+  }
+
   Future<void> fetchCredits() async {
     final user = await _RegistrationApis.verifyProfile();
-    setState(() {
-      _credits = user?.creditBalance ?? 0;
-    });
+    if (user != null) {
+      CreditService.instance.updateCredits(user.creditBalance);
+    }
+    if (mounted) {
+      setState(() {
+        _credits = user?.creditBalance ?? CreditService.instance.creditsNotifier.value;
+      });
+    }
   }
 
   @override
   void initState() {
     super.initState();
+    _credits = CreditService.instance.creditsNotifier.value;
+    CreditService.instance.creditsNotifier.addListener(_onCreditsChanged);
     fetchCredits();
     _pulseController = AnimationController(
       duration: const Duration(seconds: 2),
@@ -69,6 +85,7 @@ class _HomePageWidgetState extends State<HomePageWidget>
 
   @override
   void dispose() {
+    CreditService.instance.creditsNotifier.removeListener(_onCreditsChanged);
     _pulseController.dispose();
     _shimmerController.dispose();
     routeObserver.unsubscribe(this);
@@ -78,6 +95,7 @@ class _HomePageWidgetState extends State<HomePageWidget>
   @override
   void didPopNext() {
     fetchCredits();
+    CreditService.instance.refreshCredits();
   }
 
   @override

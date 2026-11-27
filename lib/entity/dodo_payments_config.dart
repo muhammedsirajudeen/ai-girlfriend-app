@@ -1,9 +1,13 @@
 class DodoPaymentsConfig {
   // Product ID mapping for different recharge plans
   static const Map<String, String> productIds = {
-    "39": "pdt_0NUZKUv5mk29axcAcecLT",   // 39 rupee plan
-    "99": "pdt_0NUZKar5kN26VvqoSCPW7",   // 99 rupee plan
-    "199": "pdt_0NUZKhBEJFZfVhgzJVwD0",  // 199 rupee plan
+    "50": "pdt_0NUZKUv5mk29axcAcecLT",   // 50 rupee plan -> 50 credits
+    "100": "pdt_0NUZKar5kN26VvqoSCPW7",  // 100 rupee plan -> 100 credits
+    "200": "pdt_0NUZKhBEJFZfVhgzJVwD0",  // 200 rupee plan -> 200 credits
+    // Backward compatibility mappings
+    "39": "pdt_0NUZKUv5mk29axcAcecLT",
+    "99": "pdt_0NUZKar5kN26VvqoSCPW7",
+    "199": "pdt_0NUZKhBEJFZfVhgzJVwD0",
   };
 
   /// Get product ID for a given amount

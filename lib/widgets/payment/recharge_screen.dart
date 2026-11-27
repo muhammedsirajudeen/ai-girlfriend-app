@@ -1,4 +1,5 @@
 import 'package:ai_girlfriend/entity/PlayStoreConfig.dart';
+import 'package:ai_girlfriend/services/CreditService.dart';
 import 'package:ai_girlfriend/services/PlayStoreService.dart';
 import 'package:ai_girlfriend/widgets/AdRewardDialog.dart';
 import 'package:ai_girlfriend/widgets/ReferralShareDialog.dart';
@@ -35,6 +36,7 @@ class RechargeScreen extends StatelessWidget {
         context,
         productId,
         onPurchased: (newBalance) {
+          CreditService.instance.updateCredits(newBalance);
           if (context.mounted) {
             ScaffoldMessenger.of(context).showSnackBar(
               SnackBar(
@@ -78,23 +80,22 @@ class RechargeScreen extends StatelessWidget {
 
     final List<Map<String, dynamic>> packs = [
       {
-        "amount": "39",
+        "amount": "50",
         "credits": "50",
-        "originalPrice": 50,
         "isOffer": true,
         "messages": 200,
-        "discount": "22% OFF",
+        "discount": "POPULAR",
         "popular": true,
       },
       {
-        "amount": "99",
+        "amount": "100",
         "credits": "100",
         "messages": 400,
         "isOffer": false,
         "popular": false,
       },
       {
-        "amount": "199",
+        "amount": "200",
         "credits": "200",
         "messages": 800,
         "isOffer": false,
@@ -621,8 +622,8 @@ class RechargeScreen extends StatelessWidget {
                                                     letterSpacing: -0.5,
                                                   ),
                                                 ),
-                                                // Original price (if offer)
-                                                if (pack["isOffer"])
+                                                // Original price (if offer and has originalPrice)
+                                                if (pack["isOffer"] && pack["originalPrice"] != null)
                                                   Padding(
                                                     padding: EdgeInsets.only(
                                                       left: isTablet ? 12 : 8,

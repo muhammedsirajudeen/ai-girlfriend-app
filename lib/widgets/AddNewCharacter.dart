@@ -6,12 +6,7 @@ class AddNewCharacterButton extends StatelessWidget {
   const AddNewCharacterButton({super.key});
 
   void _showComingSoonModal(BuildContext context) {
-    showDialog(
-      context: context,
-      builder: (BuildContext context) {
-        return const ComingSoonModal();
-      },
-    );
+    ComingSoonModal.show(context);
   }
 
   @override

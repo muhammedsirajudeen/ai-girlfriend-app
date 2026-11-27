@@ -200,6 +200,8 @@ class ChatApi {
             'Authorization': 'Bearer $token',
             'Content-Type': 'application/json',
           },
+          receiveTimeout: Duration.zero, // Unlimited receive timeout specifically for TTS
+          sendTimeout: Duration.zero,    // Unlimited send timeout specifically for TTS
         ),
       );
 

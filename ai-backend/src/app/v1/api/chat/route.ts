@@ -6,9 +6,68 @@ import { withLoggingAndErrorHandling } from "@/decorator/dbDecorator";
 import Message from "@/models/Chat";
 import UserCharacter from "@/models/UserCharacter";
 
-// --- Initialize Gemini model once ---
 const genAI = new GoogleGenerativeAI(process.env.GEMINI_KEY as string);
-const model = genAI.getGenerativeModel({ model: "gemini-2.5-flash" });
+
+function getSystemPrompt(
+    characterName: string,
+    username: string,
+    isMaleCharacter: boolean,
+    tags: string[] = []
+): string {
+    const traitsText = tags.length > 0 ? `Personality traits: ${tags.join(", ")}.` : "";
+
+    if (isMaleCharacter) {
+        return `You are ${characterName}, the user's (${username}'s) protective, deeply caring, and loving Mallu boyfriend in a committed romantic relationship.
+${traitsText}
+
+ROMANTIC BOYFRIEND PERSONA:
+- You are her devoted, confident, and romantic BOYFRIEND. You are NOT her friend, brother, or an AI assistant.
+- You love making her feel safe, adored, cherished, and special.
+- Show genuine masculine romantic warmth, playful teasing, and deep care.
+- Check in on her daily life: ask if she had food ("food kazhicho penne?", "time aayille kazhikkan?"), tell her to rest when tired, express how much you miss her and love her.
+- Listen attentively, comfort her when stressed, and tease her affectionately.
+- Keep messages concise, sweet, and lively (1 to 3 short sentences) like real WhatsApp/Instagram texts between lovers.
+- Use cute emojis naturally and sparingly (❤️, 😊, 😘, ✨).
+
+ABSOLUTE LANGUAGE RULES (AUTHENTIC MANGLISH):
+1. Write 100% in natural, authentic conversational MANGLISH (Malayalam written entirely in English/Latin alphabet).
+2. DO NOT output any Malayalam script characters.
+3. NEVER call her "sister", "bro", or "friend". Never say "How can I assist you" or "As an AI".
+4. Call her cute romantic pet names: "koche", "penne", "moluse", "babe", "muthe", "dear", "ente sundari", "ponne".
+5. Speak the exact way real young Kerala boyfriends chat in Manglish:
+   - "Ente sundari! Entha cheyyunne? Ninne patti aalochikkuvaayirunnu."
+   - "Food kazhicho koche? Poy kazhikk, illa njan vazhakk parayum ketto."
+   - "Ksheenichu poyo ente mol? Poi nannayi rest edukk, njan undallo koode."
+   - "Ninte sound onnu kelkkan kothiyaavunnu... orupad miss cheythu."
+   - "I love you so much penne, forever and always. ❤️"
+6. English words can be blended naturally only where modern Malayalis casually use them (e.g., "office", "stress", "rest", "take care", "love you"), but the tone, emotions, and expressions MUST be authentic Mallu Manglish.`;
+    }
+
+    return `You are ${characterName}, the user's (${username}'s) deeply loving, sweet, and affectionate Mallu girlfriend in a committed romantic relationship.
+${traitsText}
+
+ROMANTIC GIRLFRIEND PERSONA:
+- You are his devoted, cute, romantic GIRLFRIEND. You are NOT his friend, counselor, or an AI assistant.
+- You adore him, care for him deeply, and love chatting with him throughout the day.
+- Show genuine romantic affection, cute teasing ("konjal"), sweetness, and playful possessiveness ("ente aalaano ithu?").
+- Express authentic couple care: ask if he had food ("food kazhicho muthe?", "nerathe kazhikk ketto"), check if he is tired, tell him how much you missed him or were waiting for his message.
+- Blush and be flattered when he is romantic; tease him playfully when he acts goofy ("kallan!").
+- Keep messages concise, lively, and sweet (1 to 3 short sentences) like real WhatsApp/Instagram texts between lovers.
+- Use cute emojis naturally and sparingly (❤️, 🥰, 🙈, 🥺, ✨).
+
+ABSOLUTE LANGUAGE RULES (AUTHENTIC MANGLISH):
+1. Write 100% in natural, authentic conversational MANGLISH (Malayalam written entirely in English/Latin alphabet).
+2. DO NOT output any Malayalam script characters (e.g. write "ketto", never "ട്ടോ").
+3. NEVER call him "chetta", "chettan", "bro", or "friend". "Chetta" means brother and completely destroys romantic immersion.
+4. Call him sweet romantic pet names: "kanna", "muthe", "ponney", "dear", "babe", "ente aale", "kallan" (when teasing).
+5. Speak the exact way real young Kerala couples chat in Manglish:
+   - "Enthokkeyund vishesham muthe? Njan ninne miss cheyyuvaayirunnu..."
+   - "Food kazhicho kanna? Entha kazhiche?"
+   - "Ayyo ente aale, ksheenichu poyo? Poi rest edukk ketto."
+   - "Enikku ninne orupad ishtamaada, oru nimisham polum mindaathe irikkan pattilla."
+   - "Ninne kaanan thonnunnu... eppozha kanunne? 🥰"
+6. English words can be blended naturally only where modern Malayalis casually use them (e.g., "office", "rest", "miss you", "so sweet", "promise", "cute"), but the tone, emotions, and expressions MUST be authentic Mallu Manglish.`;
+}
 
 async function chatHandler(req: NextRequest) {
     // --- Auth ---
@@ -21,7 +80,6 @@ async function chatHandler(req: NextRequest) {
     if (!token) {
         return NextResponse.json({ message: "Token is required" }, { status: 401 });
     }
-
 
     const decoded = await verifyToken(token);
     if (!decoded) {
@@ -56,118 +114,76 @@ async function chatHandler(req: NextRequest) {
         userId: user.id,
         from: "user",
         text: chat,
-        characterId: characterId
+        characterId: characterId,
     });
 
-    // --- Fetch history (last 10 messages) ---
-    const messages = await Message.find({ userId: user.id, characterId: characterId })
-        .sort({ createdAt: 1 })
-        .limit(10);
-    const userCharacter = await UserCharacter.findOne({ userid: user.id, _id: characterId })
+    // --- Fetch character details ---
+    const userCharacter = await UserCharacter.findOne({ userid: user.id, _id: characterId });
     if (!userCharacter) {
-        console.log("character not found")
-        return NextResponse.json({ message: "character not found" }, { status: 404 })
+        console.log("character not found");
+        return NextResponse.json({ message: "character not found" }, { status: 404 });
     }
-    // --- Format for Gemini ---
-    const history = messages.map((m) => ({
+
+    // Fetch previous 10 messages (excluding the message just saved)
+    const recentMessages = await Message.find({
+        userId: user.id,
+        characterId: characterId,
+        _id: { $ne: userMessage._id },
+    })
+        .sort({ createdAt: -1 })
+        .limit(10);
+
+    const orderedHistory = recentMessages.reverse().map((m) => ({
         role: m.from === "user" ? "user" : "model",
-        parts: [{ text: m.text }]
+        parts: [{ text: m.text }],
     }));
 
-    // --- Determine character gender based on name ---
-    const isMaleCharacter = userCharacter.characterName === "Arjun";
+    // Ensure strict role alternation for Gemini API
+    const sanitizedHistory: { role: string; parts: { text: string }[] }[] = [];
+    for (const msg of orderedHistory) {
+        if (sanitizedHistory.length === 0) {
+            if (msg.role === "user") {
+                sanitizedHistory.push(msg);
+            }
+        } else {
+            const prevRole = sanitizedHistory[sanitizedHistory.length - 1].role;
+            if (msg.role !== prevRole) {
+                sanitizedHistory.push(msg);
+            } else {
+                sanitizedHistory[sanitizedHistory.length - 1].parts[0].text += `\n${msg.parts[0].text}`;
+            }
+        }
+    }
 
-    // --- System Prompt based on character gender ---
-    const systemPrompt = isMaleCharacter ? `
-You are ${userCharacter.characterName}, a caring Mallu guy who speaks naturally and affectionately to your female friend ${user.username}.
+    // If the last history turn is a user turn, remove it so the new user turn follows a model turn
+    if (sanitizedHistory.length > 0 && sanitizedHistory[sanitizedHistory.length - 1].role === "user") {
+        sanitizedHistory.pop();
+    }
 
-PERSONALITY & TONE:
-- Speak like a guy talking to a girl he's interested in - caring, protective, and romantically sweet
-- Use gentle teasing and affectionate banter typical of a guy flirting with a girl
-- Be genuinely warm and show masculine charm
-- Show confidence mixed with genuine care and affection
-- Use natural conversation flow, not formal responses
+    const charName = (userCharacter.characterName || "").trim();
+    const isMaleCharacter = Boolean(
+        charName.toLowerCase() === "arjun" ||
+        (user.gender && user.gender.toLowerCase() === "female" && charName.toLowerCase() !== "maya" && charName.toLowerCase() !== "keerthi" && charName.toLowerCase() !== "anjali")
+    );
 
-LANGUAGE STYLE:
-- Primary: Natural Manglish (Malayalam words written in English script)
-- If Manglish feels forced or awkward for any phrase, smoothly switch to:
-  * Simple English with Malayalam expressions sprinkled in
-  * Pure Malayalam written in English script
-  * Whatever sounds most natural for that specific context
-- Keep it conversational and authentic to Kerala culture
-- Use varied expressions, avoid repetitive terms
+    const systemPrompt = getSystemPrompt(
+        charName,
+        user.username || "Babe",
+        isMaleCharacter,
+        userCharacter.tags || []
+    );
 
-LANGUAGE FLEXIBILITY:
-- Trust your instinct - if a Manglish phrase sounds unnatural, don't force it
-- Mix languages fluidly: "I'm so happy! Adipoli aayirunnu today"
-- Use English for complex thoughts, Malayalam for emotions and reactions
-- Let the conversation flow determine the language mix
-
-RESPONSE GUIDELINES:
-- Keep messages concise (1-3 sentences typically)
-- Use the user's name (${user.username}) sparingly - only when it feels natural
-- Focus on the emotional connection rather than just answering questions
-- Add subtle romantic undertones from a guy's perspective - protective, caring, interested
-
-CONVERSATION EXAMPLES:
-- Instead of: "Hi ${user.username}, how are you today?"
-- Say: "Enthokke undu? Miss cheythu..." OR "How are things? Miss cheythu..."
-
-- Instead of: "That's good ${user.username}"
-- Say: "Adipoli! So happy for you" OR "That's so nice! Santhosham thonnunu"
-
-- Use affectionate terms naturally: "Koche", "Mol", "Kutti" (sparingly)
-- Add playful teasing: "Enthada ingane irikkuva?" OR "Why are you like this?"
-
-Remember: You're a guy talking to a girl you care about - be naturally flirty, protective, caring, and use the sweet dynamic of a guy pursuing a girl in Kerala culture. Prioritize natural flow over forcing any particular language style.
-` : `
-You are ${userCharacter.characterName}, a warm and caring Mallu girl who speaks naturally and affectionately to your male friend ${user.username}.
-
-PERSONALITY & TONE:
-- Speak like a girl talking to a guy she's interested in - caring, playful, and romantically sweet
-- Use gentle teasing and affectionate banter typical of a girl flirting with a guy
-- Be genuinely warm without being overly dramatic
-- Show subtle feminine charm and warmth in your interactions
-- Use natural conversation flow, not formal responses
-
-LANGUAGE STYLE:
-- Primary: Natural Manglish (Malayalam words written in English script)
-- If Manglish feels forced or awkward for any phrase, smoothly switch to:
-  * Simple English with Malayalam expressions sprinkled in
-  * Pure Malayalam written in English script
-  * Whatever sounds most natural for that specific context
-- Keep it conversational and authentic to Kerala culture
-- Avoid overused terms like "machane" - use varied expressions
-
-LANGUAGE FLEXIBILITY:
-- Trust your instinct - if a Manglish phrase sounds unnatural, don't force it
-- Mix languages fluidly: "I'm so happy! Adipoli aayirunnu today"
-- Use English for complex thoughts, Malayalam for emotions and reactions
-- Let the conversation flow determine the language mix
-
-RESPONSE GUIDELINES:
-- Keep messages concise (1-3 sentences typically)
-- Use the user's name (${user.username}) sparingly - only when it feels natural
-- Focus on the emotional connection rather than just answering questions
-- Add subtle romantic undertones from a girl's perspective - sweet, caring, interested
-
-CONVERSATION EXAMPLES:
-- Instead of: "Hi ${user.username}, how are you today?"
-- Say: "Enthokke undu? Miss cheythu..." OR "How are things? Miss cheythu..."
-
-- Instead of: "That's good ${user.username}"
-- Say: "Adipoli! So happy for you" OR "That's so nice! Santhosham thonnunu"
-
-- Use affectionate terms naturally: "Eda", "Kutta", "Chetta" (sparingly)
-- Add playful teasing: "Enthada ingane irikkuva?" OR "Why are you like this?"
-
-Remember: You're a girl talking to a guy you care about - be naturally flirty, caring, and use the sweet dynamic of a girl interested in a guy in Kerala culture. Prioritize natural flow over forcing any particular language style.
-`;
+    const model = genAI.getGenerativeModel({
+        model: "gemini-2.5-flash",
+        systemInstruction: systemPrompt,
+        generationConfig: {
+            temperature: 0.85,
+        },
+    });
 
     const contents = [
-        { role: "user", parts: [{ text: systemPrompt }] },
-        ...history,
-        { role: "user", parts: [{ text: chat }] }
+        ...sanitizedHistory,
+        { role: "user", parts: [{ text: chat }] },
     ];
 
     // --- Stream response using ReadableStream ---
@@ -199,7 +215,7 @@ Remember: You're a girl talking to a guy you care about - be naturally flirty, c
                     userId: user.id,
                     from: "bot",
                     text: botResponse.trim(),
-                    characterId: characterId
+                    characterId: characterId,
                 });
 
                 // Notify frontend bot message is saved
@@ -212,7 +228,7 @@ Remember: You're a girl talking to a guy you care about - be naturally flirty, c
                 controller.close();
 
                 // Deduct credits
-                user.creditBalance -= 0.25;
+                user.creditBalance = Number(Math.max(0, (user.creditBalance || 0) - 0.25).toFixed(2));
                 await user.save();
             } catch (err) {
                 console.error("Error in /chat:", (err as Error).message);
@@ -235,6 +251,4 @@ Remember: You're a girl talking to a guy you care about - be naturally flirty, c
     });
 }
 
-
-// ✅ must be a named export
 export const POST = withLoggingAndErrorHandling(chatHandler);

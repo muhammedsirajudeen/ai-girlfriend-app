@@ -7,10 +7,12 @@ import 'package:ai_girlfriend/api/ReportApi.dart';
 import 'package:ai_girlfriend/screens/HomeScreen.dart';
 import 'package:ai_girlfriend/screens/ProfileScreen.dart';
 import 'package:ai_girlfriend/services/StorageService.dart';
+import 'package:ai_girlfriend/services/CreditService.dart';
 import 'package:ai_girlfriend/widgets/AdRewardDialog.dart';
 import 'package:ai_girlfriend/widgets/ReferralShareDialog.dart';
 import 'package:ai_girlfriend/api/AuthApi.dart';
 import 'package:ai_girlfriend/widgets/CallBottomSheet.dart';
+import 'package:ai_girlfriend/widgets/ComingSoonModal.dart';
 import 'package:ai_girlfriend/widgets/ReportContentDialog.dart';
 
 class ChatScreen extends StatefulWidget {
@@ -47,6 +49,9 @@ class _ChatScreenState extends State<ChatScreen> with TickerProviderStateMixin {
   bool _isLoadingHistory = true; // ✅ New loading state for history
   String _currentAiResponse = "";
   bool _shouldAutoScroll = true;
+
+  // Feature flags
+  static const bool _isCallFeatureLive = false; // When false, clicking Call shows Coming Soon dialog
 
   // Animations
   AnimationController? _pulseController;
@@ -285,6 +290,7 @@ class _ChatScreenState extends State<ChatScreen> with TickerProviderStateMixin {
               AdRewardDialog.show(
                 context,
                 onRewardEarned: (newBalance) {
+                  CreditService.instance.updateCredits(newBalance);
                   ScaffoldMessenger.of(context).showSnackBar(
                     SnackBar(
                       content: Text("Earned +2 credits! Balance: $newBalance"),
@@ -491,6 +497,17 @@ class _ChatScreenState extends State<ChatScreen> with TickerProviderStateMixin {
   }
 
   Future<void> _onCallButtonPressed() async {
+    if (!_isCallFeatureLive) {
+      ComingSoonModal.show(
+        context,
+        title: 'Coming Soon!',
+        description:
+            'Voice call feature with ${widget.characterName}\nwill be available soon.',
+        icon: Icons.phone_in_talk_rounded,
+      );
+      return;
+    }
+
     showDialog(
       context: context,
       barrierDismissible: false,
@@ -693,6 +710,7 @@ class _ChatScreenState extends State<ChatScreen> with TickerProviderStateMixin {
       }
 
       if (mounted && result.remainingCredits != null) {
+        CreditService.instance.updateCredits(result.remainingCredits!);
         ScaffoldMessenger.of(context).showSnackBar(
           SnackBar(
             content: Row(

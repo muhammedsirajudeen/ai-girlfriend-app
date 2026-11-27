@@ -1,5 +1,7 @@
 import 'package:ai_girlfriend/screens/GetStartedScreen.dart';
 import 'package:ai_girlfriend/services/AdMobService.dart';
+import 'package:ai_girlfriend/services/CreditService.dart';
+import 'package:ai_girlfriend/services/PlayStoreService.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_dotenv/flutter_dotenv.dart';
 
@@ -7,6 +9,8 @@ Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
   await dotenv.load(fileName: ".env"); // load .env file
   await AdMobService.initialize();
+  CreditService.instance.initialize();
+  PlayStoreService().initialize();
   runApp(const MyApp());
 }
 

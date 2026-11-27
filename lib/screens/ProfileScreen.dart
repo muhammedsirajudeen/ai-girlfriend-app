@@ -8,7 +8,9 @@ import 'package:ai_girlfriend/widgets/ReportBugDialog.dart';
 import 'package:flutter/material.dart';
 import 'package:ai_girlfriend/screens/LoginScreen.dart';
 import 'package:ai_girlfriend/services/StorageService.dart';
+import 'package:ai_girlfriend/services/CreditService.dart';
 import 'package:ai_girlfriend/api/AuthApi.dart';
+import 'package:ai_girlfriend/main.dart';
 
 class ProfileScreen extends StatefulWidget {
   const ProfileScreen({super.key});
@@ -17,7 +19,7 @@ class ProfileScreen extends StatefulWidget {
   State<ProfileScreen> createState() => _ProfileScreenState();
 }
 
-class _ProfileScreenState extends State<ProfileScreen> {
+class _ProfileScreenState extends State<ProfileScreen> with RouteAware {
   double credits = 0;
   String username = "";
   String email = "";
@@ -30,47 +32,99 @@ class _ProfileScreenState extends State<ProfileScreen> {
   @override
   void initState() {
     super.initState();
+    credits = CreditService.instance.creditsNotifier.value;
+    paymentProcessing = CreditService.instance.paymentProcessingNotifier.value;
+    CreditService.instance.creditsNotifier.addListener(_onCreditsChanged);
+    CreditService.instance.paymentProcessingNotifier.addListener(_onPaymentProcessingChanged);
     _loadUserData();
+  }
+
+  void _onCreditsChanged() {
+    if (mounted) {
+      setState(() {
+        credits = CreditService.instance.creditsNotifier.value;
+      });
+    }
+  }
+
+  void _onPaymentProcessingChanged() {
+    if (mounted) {
+      setState(() {
+        paymentProcessing = CreditService.instance.paymentProcessingNotifier.value;
+      });
+    }
+  }
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    final modalRoute = ModalRoute.of(context);
+    if (modalRoute is PageRoute) {
+      routeObserver.subscribe(this, modalRoute);
+    }
+  }
+
+  @override
+  void dispose() {
+    CreditService.instance.creditsNotifier.removeListener(_onCreditsChanged);
+    CreditService.instance.paymentProcessingNotifier.removeListener(_onPaymentProcessingChanged);
+    routeObserver.unsubscribe(this);
+    super.dispose();
+  }
+
+  @override
+  void didPopNext() {
+    // When returning to ProfileScreen from RechargeScreen or another route
+    _refreshCredits(showFeedback: false);
   }
 
   Future<void> _loadUserData() async {
     await Future.delayed(const Duration(seconds: 1));
     final user = await _RegistrationApis.verifyProfile();
-    setState(() {
-      credits = user?.creditBalance ?? 0;
-      username = user?.username ?? "";
-      email = user?.email ?? "";
-      gender = user?.gender;
-      isLoading = false;
-      paymentProcessing = user?.paymentProcessing ?? false;
-    });
+    if (user != null) {
+      CreditService.instance.updateCredits(user.creditBalance);
+      CreditService.instance.updatePaymentProcessing(user.paymentProcessing);
+    }
+    if (mounted) {
+      setState(() {
+        credits = user?.creditBalance ?? CreditService.instance.creditsNotifier.value;
+        username = user?.username ?? "";
+        email = user?.email ?? "";
+        gender = user?.gender;
+        isLoading = false;
+        paymentProcessing = user?.paymentProcessing ?? CreditService.instance.paymentProcessingNotifier.value;
+      });
+    }
   }
 
-  Future<void> _refreshCredits() async {
+  Future<void> _refreshCredits({bool showFeedback = true}) async {
     setState(() => isRefreshing = true);
-    final result = await _RegistrationApis.refreshCredits();
-    if (result != null) {
+    final result = await CreditService.instance.refreshCredits();
+    if (mounted) {
       setState(() {
-        credits = result['creditBalance'] as double;
-        paymentProcessing = result['paymentProcessing'] as bool;
+        credits = CreditService.instance.creditsNotifier.value;
+        paymentProcessing = CreditService.instance.paymentProcessingNotifier.value;
         isRefreshing = false;
       });
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(
-          content: const Text("Credits refreshed successfully!"),
-          backgroundColor: Colors.green,
-          duration: const Duration(seconds: 2),
-        ),
-      );
-    } else {
-      setState(() => isRefreshing = false);
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(
-          content: const Text("Failed to refresh credits"),
-          backgroundColor: Colors.red,
-          duration: const Duration(seconds: 2),
-        ),
-      );
+      if (showFeedback) {
+        if (result != null) {
+          ScaffoldMessenger.of(context).showSnackBar(
+            const SnackBar(
+              content: Text("Credits refreshed successfully!"),
+              backgroundColor: Colors.green,
+              duration: Duration(seconds: 2),
+            ),
+          );
+        } else {
+          ScaffoldMessenger.of(context).showSnackBar(
+            const SnackBar(
+              content: Text("Failed to refresh credits"),
+              backgroundColor: Colors.red,
+              duration: Duration(seconds: 2),
+            ),
+          );
+        }
+      }
     }
   }
 
@@ -83,6 +137,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
         username: username,
         onPaymentInitiated: () {
           setState(() => paymentProcessing = true);
+          CreditService.instance.notifyPaymentInitiated();
           _RegistrationApis.paymentProcessing();
         },
       ),
@@ -93,6 +148,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
     AdRewardDialog.show(
       context,
       onRewardEarned: (newBalance) {
+        CreditService.instance.updateCredits(newBalance);
         setState(() {
           credits = newBalance;
         });
@@ -103,7 +159,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
   void _openReferralShareDialog() {
     ReferralShareDialog.show(
       context,
-      onCreditsUpdated: _refreshCredits,
+      onCreditsUpdated: () => _refreshCredits(showFeedback: false),
     );
   }
 
@@ -114,7 +170,9 @@ class _ProfileScreenState extends State<ProfileScreen> {
         builder: (context) =>
             RechargeScreen(username: username, onRecharge: _showQRPayment),
       ),
-    );
+    ).then((_) {
+      _refreshCredits(showFeedback: false);
+    });
   }
 
   void _goToTransactionHistory() {

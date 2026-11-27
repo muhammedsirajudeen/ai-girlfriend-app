@@ -9,6 +9,7 @@ import 'package:ai_girlfriend/components/CustomNavbar.dart';
 import 'package:ai_girlfriend/screens/ForceUpdateScreen.dart';
 import 'package:ai_girlfriend/screens/ProfileScreen.dart';
 import 'package:ai_girlfriend/services/AppUpdateService.dart';
+import 'package:ai_girlfriend/services/CreditService.dart';
 
 class HomeScreen extends StatefulWidget {
   const HomeScreen({super.key});
@@ -87,6 +88,7 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
   void didChangeAppLifecycleState(AppLifecycleState state) {
     if (state == AppLifecycleState.resumed) {
       _checkAppUpdate();
+      CreditService.instance.handleAppResumed();
     }
   }
 

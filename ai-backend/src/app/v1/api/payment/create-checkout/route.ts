@@ -9,9 +9,9 @@ const DODO_PAYMENTS_KEY = process.env.DODO_PAYMENTS_KEY;
 
 // Valid product IDs with credit mapping
 const PRODUCT_CONFIG: Record<string, { credits: number; amount: number }> = {
-    "pdt_0NUZKUv5mk29axcAcecLT": { credits: 50, amount: 39 },   // 39 rupee plan
-    "pdt_0NUZKar5kN26VvqoSCPW7": { credits: 100, amount: 99 },  // 99 rupee plan
-    "pdt_0NUZKhBEJFZfVhgzJVwD0": { credits: 200, amount: 199 }, // 199 rupee plan
+    "pdt_0NUZKUv5mk29axcAcecLT": { credits: 50, amount: 50 },   // 50 rupee plan
+    "pdt_0NUZKar5kN26VvqoSCPW7": { credits: 100, amount: 100 },  // 100 rupee plan
+    "pdt_0NUZKhBEJFZfVhgzJVwD0": { credits: 200, amount: 200 }, // 200 rupee plan
 };
 
 const VALID_PRODUCT_IDS = Object.keys(PRODUCT_CONFIG);
