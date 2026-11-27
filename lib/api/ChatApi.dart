@@ -229,7 +229,7 @@ class ChatApi {
           success: false,
           isInsufficientCredits: true,
           errorMessage: e.response?.data?['message'] ??
-              '2 credits required to play voice message.',
+              '4 credits required to play voice message.',
         );
       }
       final msg = e.response?.data is Map

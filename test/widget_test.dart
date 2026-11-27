@@ -610,27 +610,27 @@ void main() {
     });
 
     test(
-      'TtsResult stores success, audio bytes, and 2 credit deduction correctly',
+      'TtsResult stores success, audio bytes, and 4 credit deduction correctly',
       () {
         final ttsSuccess = TtsResult(
           success: true,
           audioBytes: Uint8List.fromList([1, 2, 3, 4]),
-          remainingCredits: 8.0,
+          remainingCredits: 6.0,
         );
         expect(ttsSuccess.success, isTrue);
         expect(ttsSuccess.audioBytes?.length, 4);
-        expect(ttsSuccess.remainingCredits, 8.0);
+        expect(ttsSuccess.remainingCredits, 6.0);
         expect(ttsSuccess.isInsufficientCredits, isFalse);
 
         final ttsInsufficient = TtsResult(
           success: false,
           isInsufficientCredits: true,
           errorMessage:
-              'Insufficient credits to play voice message. You need 2 credits.',
+              'Insufficient credits to play voice message. You need 4 credits.',
         );
         expect(ttsInsufficient.success, isFalse);
         expect(ttsInsufficient.isInsufficientCredits, isTrue);
-        expect(ttsInsufficient.errorMessage, contains('2 credits'));
+        expect(ttsInsufficient.errorMessage, contains('4 credits'));
       },
     );
 

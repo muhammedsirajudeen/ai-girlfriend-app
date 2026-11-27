@@ -646,7 +646,7 @@ class _ChatScreenState extends State<ChatScreen> with TickerProviderStateMixin {
                 size: 18,
               ),
               SizedBox(width: 8),
-              Text("Using your 2 credits to speak..."),
+              Text("Using your 4 credits to speak..."),
             ],
           ),
           backgroundColor: Color(0xFFE91E63),
@@ -681,7 +681,7 @@ class _ChatScreenState extends State<ChatScreen> with TickerProviderStateMixin {
       if (result.isInsufficientCredits) {
         _showCreditPopup(
           message:
-              "You need 2 credits to play this voice message. Please recharge or watch an ad to earn free credits!",
+              "You need 4 credits to play this voice message. Please recharge or watch an ad to earn free credits!",
         );
         return;
       }
@@ -723,7 +723,7 @@ class _ChatScreenState extends State<ChatScreen> with TickerProviderStateMixin {
                 const SizedBox(width: 8),
                 Expanded(
                   child: Text(
-                    "Using your 2 credits • Voice playing 💕 (Balance: ${result.remainingCredits?.toStringAsFixed(1)})",
+                    "Using your 4 credits • Voice playing 💕 (Balance: ${result.remainingCredits?.toStringAsFixed(1)})",
                   ),
                 ),
               ],

@@ -4,7 +4,7 @@ import { withLoggingAndErrorHandling } from "@/decorator/dbDecorator";
 import Payment from "@/models/Payment";
 import { GoogleGenerativeAI } from "@google/generative-ai";
 
-const TTS_COST = 2;
+const TTS_COST = 4;
 const genAI = new GoogleGenerativeAI(process.env.GEMINI_KEY as string);
 const transliterationCache = new Map<string, string>();
 
