@@ -47,6 +47,9 @@ const MessageSchema: Schema<IMessage> = new Schema(
     { timestamps: { createdAt: true, updatedAt: false } } // only createdAt
 );
 
+MessageSchema.index({ userId: 1, characterId: 1, createdAt: 1 });
+MessageSchema.index({ userId: 1, characterId: 1, createdAt: -1 });
+
 const Message: Model<IMessage> =
     mongoose.models.Message || mongoose.model<IMessage>("Message", MessageSchema);
 

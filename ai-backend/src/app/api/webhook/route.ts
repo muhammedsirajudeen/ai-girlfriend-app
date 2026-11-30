@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from "next/server";
 import User from "@/models/User";
 import Payment from "@/models/Payment";
 import connectDB from "@/helper/connect-db";
+import { addRechargeCredits } from "@/helper/credit-helper";
 
 // Type definitions for webhook payload
 interface WebhookPaymentData {
@@ -208,11 +209,6 @@ async function handlePaymentSuccess(data: WebhookPaymentData) {
             return;
         }
 
-        // Update payment status
-        payment.status = "confirmed";
-        if (paymentId) payment.paymentId = paymentId;
-        await payment.save();
-
         // Find and update user
         const user = await User.findById(payment.userId);
         if (!user) {
@@ -220,12 +216,18 @@ async function handlePaymentSuccess(data: WebhookPaymentData) {
             return;
         }
 
-        // Update credits and payment processing flag to false
-        user.creditBalance += payment.credits;
+        // Add 30-day expiring recharge credits
+        const rechargeResult = addRechargeCredits(user, payment.credits, payment.paymentId, 30);
         user.paymentProcessing = false;
         await user.save();
 
-        console.log(`✅ Payment success: User ${payment.username} (${payment.userId}) received ${payment.credits} credits`);
+        // Update payment status and expiresAt
+        payment.status = "confirmed";
+        payment.expiresAt = rechargeResult.expiresAt;
+        if (paymentId) payment.paymentId = paymentId;
+        await payment.save();
+
+        console.log(`✅ Payment success: User ${payment.username} (${payment.userId}) received ${payment.credits} credits (Valid for 30 days)`);
 
     } catch (error) {
         console.error("Error handling payment success:", (error as Error).message);

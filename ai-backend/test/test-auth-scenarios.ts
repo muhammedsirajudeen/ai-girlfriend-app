@@ -5,12 +5,14 @@ import mongoose from "mongoose";
 import User from "../src/models/User";
 import OtpVerification from "../src/models/OtpVerification";
 import UserCharacter from "../src/models/UserCharacter";
-import { hashPassword } from "../src/helper/bcrypt-helper";
+import { hashPassword, verifyPassword } from "../src/helper/bcrypt-helper";
 import { verifyToken } from "../src/helper/jwt-helper";
 import { POST as registerHandler } from "../src/app/v1/api/auth/register/route";
 import { POST as verifyOtpHandler } from "../src/app/v1/api/auth/verify-otp/route";
 import { POST as resendOtpHandler } from "../src/app/v1/api/auth/resend-otp/route";
 import { POST as loginHandler } from "../src/app/v1/api/auth/login/route";
+import { POST as forgotPasswordHandler } from "../src/app/v1/api/auth/forgot-password/route";
+import { POST as resetPasswordHandler } from "../src/app/v1/api/auth/reset-password/route";
 import { NextRequest } from "next/server";
 
 function createMockRequest(url: string, body: unknown): NextRequest {
@@ -221,6 +223,119 @@ async function runAllScenarios() {
             charCount === 4,
             "Scenario 3: Successful OTP verification, account activated & default characters created"
         );
+
+        // -------------------------------------------------------------
+        // Password reset OTP flow: generic request, cooldown, validation, update and one-time use
+        // -------------------------------------------------------------
+        const unknownReset = await forgotPasswordHandler(createMockRequest("http://localhost:3000/v1/api/auth/forgot-password", { email: `${TEST_PREFIX}_missing@example.com` }));
+        assert(unknownReset.status === 200, "Password reset request returns a generic success for unknown email");
+
+        const resetRequest = await forgotPasswordHandler(createMockRequest("http://localhost:3000/v1/api/auth/forgot-password", { email: user1Email.toUpperCase() }));
+        const resetDoc = await OtpVerification.findOne({ email: user1Email, purpose: "password_reset", used: false });
+        assert(resetRequest.status === 200 && !!resetDoc && resetDoc.hashedOtp !== "", "Password reset request stores a purpose-scoped hashed OTP");
+
+        const resetCooldown = await forgotPasswordHandler(createMockRequest("http://localhost:3000/v1/api/auth/forgot-password", { email: user1Email }));
+        assert(resetCooldown.status === 200 && (await resetCooldown.json()).codeSent === true, "Password reset resend cooldown preserves the active code");
+
+        const invalidReset = await resetPasswordHandler(createMockRequest("http://localhost:3000/v1/api/auth/reset-password", { email: user1Email, otp: "000000", newPassword: "ResetPassword123!" }));
+        assert(invalidReset.status === 400 && (await OtpVerification.findById(resetDoc!._id))?.attempts === 1, "Incorrect reset OTP is rejected and increments attempts");
+
+        const resetOtp = "741852";
+        await OtpVerification.updateOne({ _id: resetDoc!._id }, { hashedOtp: await hashPassword(resetOtp), attempts: 0, expiresAt: new Date(Date.now() + 10 * 60 * 1000) });
+        const shortPassword = await resetPasswordHandler(createMockRequest("http://localhost:3000/v1/api/auth/reset-password", { email: user1Email, otp: resetOtp, newPassword: "abc" }));
+        assert(shortPassword.status === 400, "Password reset rejects a too-short new password");
+
+        const resetSuccess = await resetPasswordHandler(createMockRequest("http://localhost:3000/v1/api/auth/reset-password", { email: user1Email, otp: resetOtp, newPassword: "ResetPassword123!" }));
+        const updatedUser = await User.findOne({ email: user1Email });
+        assert(resetSuccess.status === 200 && await verifyPassword("ResetPassword123!", updatedUser!.password), "Valid reset OTP updates the stored password hash");
+
+        const reuseReset = await resetPasswordHandler(createMockRequest("http://localhost:3000/v1/api/auth/reset-password", { email: user1Email, otp: resetOtp, newPassword: "AnotherPassword123!" }));
+        assert(reuseReset.status === 400, "Password reset OTP cannot be reused");
+
+        const resetLogin = await loginHandler(createMockRequest("http://localhost:3000/v1/api/auth/login", { identifier: user1Email, password: "ResetPassword123!" }));
+        assert(resetLogin.status === 200, "User can log in with the reset password");
+        await User.updateOne({ email: user1Email }, { password: await hashPassword(user1Password) });
+
+        const resetResendRecord = await OtpVerification.create({
+            email: user1Email,
+            purpose: "password_reset",
+            hashedOtp: await hashPassword("111111"),
+            expiresAt: new Date(Date.now() + 10 * 60 * 1000),
+            attempts: 0,
+            maxAttempts: 5,
+            lastResentAt: new Date(Date.now() - 61 * 1000),
+            used: false,
+        });
+        const replacementRequest = await forgotPasswordHandler(createMockRequest("http://localhost:3000/v1/api/auth/forgot-password", { email: user1Email }));
+        const replacementRecord = await OtpVerification.findOne({ email: user1Email, purpose: "password_reset", used: false });
+        const oldReplacementCode = await resetPasswordHandler(createMockRequest("http://localhost:3000/v1/api/auth/reset-password", { email: user1Email, otp: "111111", newPassword: "ShouldNotWork123!" }));
+        const validReplacementCode = "852741";
+        await OtpVerification.updateOne({ _id: replacementRecord!._id }, { hashedOtp: await hashPassword(validReplacementCode), expiresAt: new Date(Date.now() + 10 * 60 * 1000) });
+        const newReplacementCode = await resetPasswordHandler(createMockRequest("http://localhost:3000/v1/api/auth/reset-password", { email: user1Email, otp: validReplacementCode, newPassword: "ReplacementWorks123!" }));
+        assert(replacementRequest.status === 200 && !!replacementRecord && oldReplacementCode.status === 400 && newReplacementCode.status === 200, "Password reset replacement invalidates the previous code and accepts the new code");
+        await User.updateOne({ email: user1Email }, { password: await hashPassword(user1Password) });
+        await OtpVerification.deleteOne({ _id: resetResendRecord._id });
+
+        // Test Unverified User can reset password and becomes verified
+        const unverifiedEmail = `${TEST_PREFIX}_unverified_reset@example.com`;
+        const unverifiedUser = await User.create({
+            username: `unverified_${Date.now().toString().slice(-4)}`,
+            email: unverifiedEmail,
+            password: await hashPassword("InitialPass123!"),
+            isEmailVerified: false,
+        });
+
+        const unverifiedForgotReq = await forgotPasswordHandler(createMockRequest("http://localhost:3000/v1/api/auth/forgot-password", { email: unverifiedEmail }));
+        assert(unverifiedForgotReq.status === 200, "Unverified user can request password reset code");
+        const unverifiedResetDoc = await OtpVerification.findOne({ email: unverifiedEmail });
+        assert(!!unverifiedResetDoc, "Reset OTP document created for unverified user");
+
+        const unverifiedResetCode = "654321";
+        await OtpVerification.updateOne({ _id: unverifiedResetDoc!._id }, { hashedOtp: await hashPassword(unverifiedResetCode) });
+        const unverifiedResetRes = await resetPasswordHandler(createMockRequest("http://localhost:3000/v1/api/auth/reset-password", {
+            email: unverifiedEmail,
+            otp: unverifiedResetCode,
+            newPassword: "NewUnverifiedPass123!",
+        }));
+        assert(unverifiedResetRes.status === 200, "Unverified user can reset password with valid OTP");
+        const refreshedUnverifiedUser = await User.findById(unverifiedUser._id);
+        assert(refreshedUnverifiedUser?.isEmailVerified === true, "Resetting password via email OTP sets isEmailVerified to true");
+
+        const unverifiedResetLoginRes = await loginHandler(createMockRequest("http://localhost:3000/v1/api/auth/login", {
+            identifier: unverifiedEmail,
+            password: "NewUnverifiedPass123!",
+        }));
+        assert(unverifiedResetLoginRes.status === 200, "User can log in immediately after password reset");
+        await User.deleteOne({ _id: unverifiedUser._id });
+
+        // Test Legacy OTP Record without purpose field works with resetPasswordHandler
+        const legacyEmail = `${TEST_PREFIX}_legacy_otp@example.com`;
+        const legacyOtpUser = await User.create({
+            username: `legacy_otp_${Date.now().toString().slice(-4)}`,
+            email: legacyEmail,
+            password: await hashPassword("LegacyPass123!"),
+            isEmailVerified: true,
+        });
+        const legacyOtpCode = "321654";
+        // Create raw document in collection without purpose field
+        await mongoose.connection.collection("otpverifications").insertOne({
+            email: legacyEmail,
+            hashedOtp: await hashPassword(legacyOtpCode),
+            expiresAt: new Date(Date.now() + 10 * 60 * 1000),
+            attempts: 0,
+            maxAttempts: 5,
+            lastResentAt: new Date(),
+            used: false,
+            createdAt: new Date(),
+            updatedAt: new Date(),
+        });
+        const legacyResetRes = await resetPasswordHandler(createMockRequest("http://localhost:3000/v1/api/auth/reset-password", {
+            email: legacyEmail,
+            otp: legacyOtpCode,
+            newPassword: "NewLegacyPass123!",
+        }));
+        assert(legacyResetRes.status === 200, "Legacy OTP document without purpose field succeeds in password reset");
+        await User.deleteOne({ _id: legacyOtpUser._id });
 
         // -------------------------------------------------------------
         // Scenario 11: Login using username

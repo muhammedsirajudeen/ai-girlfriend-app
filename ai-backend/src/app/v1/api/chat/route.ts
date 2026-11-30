@@ -5,8 +5,7 @@ import { GoogleGenerativeAI } from "@google/generative-ai";
 import { withLoggingAndErrorHandling } from "@/decorator/dbDecorator";
 import Message from "@/models/Chat";
 import UserCharacter from "@/models/UserCharacter";
-
-const genAI = new GoogleGenerativeAI(process.env.GEMINI_KEY as string);
+import { deductCredits } from "@/helper/credit-helper";
 
 function getSystemPrompt(
     characterName: string,
@@ -131,7 +130,9 @@ async function chatHandler(req: NextRequest) {
         _id: { $ne: userMessage._id },
     })
         .sort({ createdAt: -1 })
-        .limit(10);
+        .limit(10)
+        .lean()
+        .exec();
 
     const orderedHistory = recentMessages.reverse().map((m) => ({
         role: m.from === "user" ? "user" : "model",
@@ -173,11 +174,22 @@ async function chatHandler(req: NextRequest) {
         userCharacter.tags || []
     );
 
+    const geminiKey = process.env.GEMINI_KEY;
+    if (!geminiKey) {
+        return NextResponse.json(
+            { message: "Gemini API key is not configured on server" },
+            { status: 500 }
+        );
+    }
+
+    const genAI = new GoogleGenerativeAI(geminiKey);
     const model = genAI.getGenerativeModel({
-        model: "gemini-2.5-flash",
+        model: "gemini-3.8-flash",
         systemInstruction: systemPrompt,
         generationConfig: {
             temperature: 0.85,
+            thinkingConfig: { thinkingBudget: 0 },
+            maxOutputTokens: 300,
         },
     });
 
@@ -187,6 +199,7 @@ async function chatHandler(req: NextRequest) {
     ];
 
     // --- Stream response using ReadableStream ---
+    const encoder = new TextEncoder();
     const stream = new ReadableStream({
         async start(controller) {
             try {
@@ -196,57 +209,67 @@ async function chatHandler(req: NextRequest) {
 
                 // Immediately tell frontend the user message was saved
                 controller.enqueue(
-                    `event: userMessage\ndata: ${JSON.stringify(userMessage)}\n\n`
+                    encoder.encode(`event: userMessage\ndata: ${JSON.stringify(userMessage)}\n\n`)
                 );
 
                 for await (const chunk of result.stream) {
                     const text = chunk.text();
-                    if (text && text.trim()) {
+                    if (text) {
                         botResponse += text;
                         controller.enqueue(
-                            `data: ${JSON.stringify({ message: text })}\n\n`
+                            encoder.encode(`data: ${JSON.stringify({ message: text })}\n\n`)
                         );
                     }
                 }
 
-                // Save bot message once streaming is done
-                const botMessage = await Message.create({
-                    chatId: chatId || null,
-                    userId: user.id,
-                    from: "bot",
-                    text: botResponse.trim(),
-                    characterId: characterId,
-                });
+                const trimmedResponse = botResponse.trim();
+                if (trimmedResponse) {
+                    // Save bot message once streaming is done
+                    const botMessage = await Message.create({
+                        chatId: chatId || null,
+                        userId: user.id,
+                        from: "bot",
+                        text: trimmedResponse,
+                        characterId: characterId,
+                    });
 
-                // Notify frontend bot message is saved
-                controller.enqueue(
-                    `event: botMessage\ndata: ${JSON.stringify(botMessage)}\n\n`
-                );
+                    // Notify frontend bot message is saved
+                    controller.enqueue(
+                        encoder.encode(`event: botMessage\ndata: ${JSON.stringify(botMessage)}\n\n`)
+                    );
+                }
+
+                // Deduct credits (consumes expiring recharge credits first)
+                deductCredits(user, 0.25);
+                await user.save();
 
                 // End event
-                controller.enqueue(`event: end\ndata: [DONE]\n\n`);
+                controller.enqueue(encoder.encode(`event: end\ndata: [DONE]\n\n`));
                 controller.close();
-
-                // Deduct credits
-                user.creditBalance = Number(Math.max(0, (user.creditBalance || 0) - 0.25).toFixed(2));
-                await user.save();
             } catch (err) {
-                console.error("Error in /chat:", (err as Error).message);
-                controller.enqueue(
-                    `event: error\ndata: ${JSON.stringify({
-                        message: "Internal server error",
-                    })}\n\n`
-                );
-                controller.close();
+                console.error("Error in /chat streaming:", (err as Error).message);
+                try {
+                    controller.enqueue(
+                        encoder.encode(
+                            `event: error\ndata: ${JSON.stringify({
+                                error: "Internal server error",
+                            })}\n\n`
+                        )
+                    );
+                    controller.close();
+                } catch {
+                    // Controller may already be closed if client disconnected
+                }
             }
         },
     });
 
     return new NextResponse(stream, {
         headers: {
-            "Content-Type": "text/event-stream",
-            "Cache-Control": "no-cache",
-            Connection: "keep-alive",
+            "Content-Type": "text/event-stream; charset=utf-8",
+            "Cache-Control": "no-cache, no-transform",
+            "Connection": "keep-alive",
+            "X-Accel-Buffering": "no",
         },
     });
 }

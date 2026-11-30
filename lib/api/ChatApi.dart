@@ -102,51 +102,61 @@ class ChatApi {
         options: Options(
           headers: {'Authorization': 'Bearer $token'},
           responseType: ResponseType.stream,
+          receiveTimeout: const Duration(seconds: 45),
+          sendTimeout: const Duration(seconds: 15),
         ),
         data: jsonEncode({'chat': chat, 'characterId': characterId}),
       );
 
       if (response.data == null) {
-        print('Error: No response data received');
-        return;
+        throw Exception('No response data received from chat endpoint');
       }
 
       final stream = response.data!.stream
-          .map((chunk) => utf8.decode(chunk)) // Convert Uint8List to String
+          .cast<List<int>>()
+          .transform(const Utf8Decoder(allowMalformed: true)) // Safely decodes multi-byte UTF-8
           .transform(const LineSplitter());
 
-      await for (var line in stream) {
-        line = line.trim();
+      String? currentEvent;
+      await for (var rawLine in stream) {
+        final line = rawLine.trim();
+        if (line.isEmpty) continue;
+
+        if (line.startsWith('event:')) {
+          currentEvent = line.substring(6).trim();
+          continue;
+        }
+
         if (line.startsWith('data:')) {
-          final jsonStr = line.replaceFirst('data: ', '');
+          final jsonStr = line.substring(5).trim();
           if (jsonStr == '[DONE]') {
-            print('Stream ended');
+            print('Stream ended cleanly');
             return;
           }
 
           try {
             final data = jsonDecode(jsonStr);
+            if (currentEvent == 'error' || data['error'] != null) {
+              throw Exception(data['error'] ?? 'Server error during streaming');
+            }
             if (data['message'] != null) {
-              onMessage(data['message']);
+              onMessage(data['message'].toString());
             }
           } catch (parseError) {
-            print('Error parsing JSON: $parseError');
-            print('Raw line: $line');
+            print('Error parsing SSE JSON: $parseError | line: $line');
           }
         }
       }
     } catch (e) {
       print('Error streaming chat: $e');
-      // Handle different types of Dio errors
       if (e is DioException) {
-        print('Dio error type: ${e.type}');
-        print('Dio error message: ${e.message}');
-        if (e.response != null) {
-          print('Response status: ${e.response?.statusCode}');
+        print('Dio error [${e.type}]: ${e.message}, status: ${e.response?.statusCode}');
+        if (e.response?.statusCode == 402) {
           onMessage("Credit");
-          print('Response data: ${e.response?.data}');
+          return;
         }
       }
+      rethrow;
     }
   }
 

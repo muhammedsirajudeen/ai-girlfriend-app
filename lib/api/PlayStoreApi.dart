@@ -1,4 +1,5 @@
 import 'dart:convert';
+import 'package:ai_girlfriend/api/AuthApi.dart';
 import 'package:ai_girlfriend/services/ApiClient.dart';
 import 'package:ai_girlfriend/services/StorageService.dart';
 import 'package:dio/dio.dart';
@@ -10,6 +11,9 @@ class PlayStoreVerifyResponse {
   final double creditsAdded;
   final String? paymentId;
   final String? orderId;
+  final int? expiryDaysRemaining;
+  final double? expiringCredits;
+  final List<CreditBatchExpiry>? expiringBatches;
 
   PlayStoreVerifyResponse({
     required this.isSuccess,
@@ -18,9 +22,19 @@ class PlayStoreVerifyResponse {
     required this.creditsAdded,
     this.paymentId,
     this.orderId,
+    this.expiryDaysRemaining,
+    this.expiringCredits,
+    this.expiringBatches,
   });
 
   factory PlayStoreVerifyResponse.fromJson(Map<String, dynamic> json) {
+    List<CreditBatchExpiry>? batches;
+    if (json['expiringBatches'] is List) {
+      batches = (json['expiringBatches'] as List)
+          .map((b) => CreditBatchExpiry.fromJson(b as Map<String, dynamic>))
+          .where((b) => b.amount > 0 && b.daysRemaining > 0)
+          .toList();
+    }
     return PlayStoreVerifyResponse(
       isSuccess: (json['success'] as bool?) ?? true,
       message: (json['message'] as String?) ?? "Purchase verified successfully!",
@@ -28,6 +42,9 @@ class PlayStoreVerifyResponse {
       creditsAdded: (json['creditsAdded'] as num?)?.toDouble() ?? 0.0,
       paymentId: json['paymentId'] as String?,
       orderId: json['orderId'] as String?,
+      expiryDaysRemaining: (json['expiryDaysRemaining'] as num?)?.toInt(),
+      expiringCredits: (json['expiringCredits'] as num?)?.toDouble(),
+      expiringBatches: batches,
     );
   }
 }

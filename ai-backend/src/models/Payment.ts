@@ -10,6 +10,7 @@ export interface IPayment {
     currency: string;
     status: "created" | "processing" | "failed" | "cancelled" | "confirmed";
     credits: number;
+    expiresAt?: Date;
     metadata?: Record<string, unknown>;
 }
 
@@ -60,6 +61,10 @@ const paymentSchema = new mongoose.Schema<IPaymentDocument>(
         credits: {
             type: Number,
             required: true,
+        },
+        expiresAt: {
+            type: Date,
+            index: true,
         },
         metadata: {
             type: mongoose.Schema.Types.Mixed,

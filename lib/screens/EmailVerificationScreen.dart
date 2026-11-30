@@ -224,6 +224,15 @@ class _EmailVerificationScreenState extends State<EmailVerificationScreen> {
                           ),
                           textAlign: TextAlign.center,
                         ),
+                        const SizedBox(height: 12),
+                        const Text(
+                          "If you don't see it in your inbox, check your spam or junk folder too.",
+                          style: TextStyle(
+                            color: Color(0xFFB0B0B0),
+                            fontSize: 13,
+                          ),
+                          textAlign: TextAlign.center,
+                        ),
                         const SizedBox(height: 10),
                         Container(
                           padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),

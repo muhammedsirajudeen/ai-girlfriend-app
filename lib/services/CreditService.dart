@@ -12,6 +12,10 @@ class CreditService with WidgetsBindingObserver {
   final ValueNotifier<double> creditsNotifier = ValueNotifier<double>(0.0);
   final ValueNotifier<bool> paymentProcessingNotifier = ValueNotifier<bool>(false);
   final ValueNotifier<bool> isRefreshingNotifier = ValueNotifier<bool>(false);
+  final ValueNotifier<int?> expiryDaysNotifier = ValueNotifier<int?>(null);
+  final ValueNotifier<double?> expiringCreditsNotifier = ValueNotifier<double?>(null);
+  final ValueNotifier<List<CreditBatchExpiry>> expiringBatchesNotifier =
+      ValueNotifier<List<CreditBatchExpiry>>([]);
 
   final RegistrationApis _authApi = RegistrationApis();
 
@@ -44,6 +48,30 @@ class CreditService with WidgetsBindingObserver {
   void updatePaymentProcessing(bool isProcessing) {
     if (paymentProcessingNotifier.value != isProcessing) {
       paymentProcessingNotifier.value = isProcessing;
+    }
+  }
+
+  /// Manually update credit expiry info (days remaining, expiring credit balance, and batches)
+  void updateExpiryInfo(
+    int? daysRemaining,
+    double? expiringCredits, [
+    List<CreditBatchExpiry>? batches,
+  ]) {
+    expiryDaysNotifier.value = daysRemaining;
+    expiringCreditsNotifier.value = expiringCredits;
+    if (batches != null) {
+      expiringBatchesNotifier.value = batches;
+    } else if (daysRemaining != null &&
+        expiringCredits != null &&
+        expiringCredits > 0) {
+      expiringBatchesNotifier.value = [
+        CreditBatchExpiry(
+          amount: expiringCredits,
+          daysRemaining: daysRemaining,
+        ),
+      ];
+    } else {
+      expiringBatchesNotifier.value = [];
     }
   }
 
@@ -83,9 +111,29 @@ class CreditService with WidgetsBindingObserver {
       if (result != null) {
         final double newBalance = (result['creditBalance'] as num).toDouble();
         final bool isProcessing = result['paymentProcessing'] as bool? ?? false;
+        final int? expiryDays = result['expiryDaysRemaining'] as int?;
+        final double? expiring = (result['expiringCredits'] as num?)?.toDouble();
+
+        List<CreditBatchExpiry> batches = [];
+        if (result['expiringBatches'] is List) {
+          batches = (result['expiringBatches'] as List)
+              .map((e) => CreditBatchExpiry.fromJson(e as Map<String, dynamic>))
+              .where((b) => b.amount > 0 && b.daysRemaining > 0)
+              .toList();
+        } else if (expiryDays != null && expiring != null && expiring > 0) {
+          batches = [
+            CreditBatchExpiry(
+              amount: expiring,
+              daysRemaining: expiryDays,
+            ),
+          ];
+        }
 
         creditsNotifier.value = newBalance;
         paymentProcessingNotifier.value = isProcessing;
+        expiryDaysNotifier.value = expiryDays;
+        expiringCreditsNotifier.value = expiring;
+        expiringBatchesNotifier.value = batches;
 
         // If backend confirmed payment was processed, clear payment-initiated timestamp
         if (!isProcessing) {

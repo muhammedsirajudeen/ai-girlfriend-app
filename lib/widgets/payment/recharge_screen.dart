@@ -40,7 +40,7 @@ class RechargeScreen extends StatelessWidget {
           if (context.mounted) {
             ScaffoldMessenger.of(context).showSnackBar(
               SnackBar(
-                content: Text("🎉 Recharge successful! New balance: ${newBalance.toStringAsFixed(2)} credits"),
+                content: Text("🎉 Recharge successful! New balance: ${newBalance.toStringAsFixed(2)} credits (Valid for 30 days)"),
                 backgroundColor: Colors.green,
                 behavior: SnackBarBehavior.floating,
               ),
@@ -284,7 +284,7 @@ class RechargeScreen extends StatelessWidget {
                           ),
                           const SizedBox(height: 4),
                           const Text(
-                            "+2 Credits per ad. Watch 5, 10, or 20 ads to stack credits!",
+                            "+0.5 Credits per ad. Watch 5, 10, or 20 ads to stack credits!",
                             style: TextStyle(
                               color: Colors.white70,
                               fontSize: 12,
@@ -308,7 +308,7 @@ class RechargeScreen extends StatelessWidget {
                           onRewardEarned: (newBalance) {
                             ScaffoldMessenger.of(context).showSnackBar(
                               SnackBar(
-                                content: Text("🎉 +2.00 Credits added! Balance: ${newBalance.toStringAsFixed(2)}"),
+                                content: Text("🎉 +0.50 Credits added! Balance: ${newBalance.toStringAsFixed(2)}"),
                                 backgroundColor: Colors.green.shade700,
                                 behavior: SnackBarBehavior.floating,
                               ),
@@ -431,6 +431,43 @@ class RechargeScreen extends StatelessWidget {
                         style: TextStyle(
                           color: Colors.black,
                           fontWeight: FontWeight.bold,
+                        ),
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+
+              // 30-Day Expiry Policy Notice Banner
+              Container(
+                width: double.infinity,
+                constraints: BoxConstraints(
+                  maxWidth: isTablet ? 600 : double.infinity,
+                ),
+                margin: EdgeInsets.only(bottom: isTablet ? 18 : 14),
+                padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
+                decoration: BoxDecoration(
+                  color: Colors.amber.withOpacity(0.12),
+                  borderRadius: BorderRadius.circular(14),
+                  border: Border.all(
+                    color: Colors.amber.withOpacity(0.35),
+                  ),
+                ),
+                child: Row(
+                  children: [
+                    const Icon(
+                      Icons.schedule_rounded,
+                      color: Colors.amberAccent,
+                      size: 20,
+                    ),
+                    const SizedBox(width: 10),
+                    Expanded(
+                      child: Text(
+                        "Recharged credits are valid for 30 days from purchase. Ad & invite credits never expire!",
+                        style: TextStyle(
+                          color: Colors.amber.shade200,
+                          fontSize: isTablet ? 13 : 11.5,
+                          fontWeight: FontWeight.w500,
                         ),
                       ),
                     ),
@@ -678,6 +715,29 @@ class RechargeScreen extends StatelessWidget {
                                                     : (isSmallScreen ? 10 : 12),
                                                 fontWeight: FontWeight.w400,
                                               ),
+                                            ),
+
+                                            const SizedBox(height: 6),
+
+                                            // 30 days validity info
+                                            Row(
+                                              mainAxisSize: MainAxisSize.min,
+                                              children: [
+                                                Icon(
+                                                  Icons.timer_outlined,
+                                                  size: isTablet ? 14 : 12,
+                                                  color: Colors.amberAccent,
+                                                ),
+                                                const SizedBox(width: 4),
+                                                Text(
+                                                  "Valid for 30 days",
+                                                  style: TextStyle(
+                                                    color: Colors.amberAccent.shade100,
+                                                    fontSize: isTablet ? 12 : 11,
+                                                    fontWeight: FontWeight.w600,
+                                                  ),
+                                                ),
+                                              ],
                                             ),
                                           ],
                                         ),

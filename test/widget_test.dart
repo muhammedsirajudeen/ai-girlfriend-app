@@ -1,6 +1,7 @@
 import 'dart:typed_data';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 import 'package:ai_girlfriend/api/AuthApi.dart';
 import 'package:ai_girlfriend/screens/LoginScreen.dart';
 import 'package:ai_girlfriend/screens/RegisterScreen.dart';
@@ -20,6 +21,8 @@ import 'package:ai_girlfriend/widgets/CallBottomSheet.dart';
 import 'package:ai_girlfriend/widgets/ComingSoonModal.dart';
 import 'package:ai_girlfriend/api/ChatApi.dart';
 import 'package:ai_girlfriend/services/CreditService.dart';
+import 'package:ai_girlfriend/screens/ProfileScreen.dart';
+import 'package:ai_girlfriend/screens/forgot_password_screen.dart';
 
 void main() {
   group('User Model Tests', () {
@@ -91,6 +94,31 @@ void main() {
 
       final outputJson = user.toJson();
       expect(outputJson['gender'], 'male');
+    });
+
+    test('User.fromJson parses credit expiry fields correctly', () {
+      final json = {
+        '_id': '12345',
+        'username': 'Rahul',
+        'password': 'hashedpassword',
+        'creditBalance': 50.0,
+        'createdAt': '2025-01-01T00:00:00.000Z',
+        'updatedAt': '2025-01-02T00:00:00.000Z',
+        '__v': 0,
+        'paymentProcessing': false,
+        'expiryDaysRemaining': 30,
+        'expiringCredits': 50.0,
+        'nextCreditExpiryDate': '2025-01-31T00:00:00.000Z',
+      };
+
+      final user = User.fromJson(json);
+      expect(user.expiryDaysRemaining, 30);
+      expect(user.expiringCredits, 50.0);
+      expect(user.nextCreditExpiryDate, isNotNull);
+
+      final outputJson = user.toJson();
+      expect(outputJson['expiryDaysRemaining'], 30);
+      expect(outputJson['expiringCredits'], 50.0);
     });
   });
 
@@ -314,7 +342,7 @@ void main() {
 
         // Verify header and reward indicator
         expect(find.text("A little something for you"), findsOneWidget);
-        expect(find.text("+2 credits"), findsOneWidget);
+        expect(find.text("+0.5 credits"), findsOneWidget);
         expect(
           find.widgetWithText(ElevatedButton, "Watch video"),
           findsOneWidget,
@@ -766,6 +794,113 @@ void main() {
       service.updatePaymentProcessing(false);
       expect(service.paymentProcessingNotifier.value, isFalse);
       expect(notifiedProcessing, isFalse);
+
+      // Expiry info & batches
+      service.updateExpiryInfo(5, 20.0, [
+        const CreditBatchExpiry(amount: 20.0, daysRemaining: 5),
+        const CreditBatchExpiry(amount: 50.0, daysRemaining: 25),
+      ]);
+      expect(service.expiryDaysNotifier.value, 5);
+      expect(service.expiringCreditsNotifier.value, 20.0);
+      expect(service.expiringBatchesNotifier.value.length, 2);
+      expect(service.expiringBatchesNotifier.value[0].amount, 20.0);
+      expect(service.expiringBatchesNotifier.value[1].daysRemaining, 25);
+    });
+
+    test('User.fromJson parses expiringBatches correctly', () {
+      final json = {
+        '_id': 'user_batch_123',
+        'username': 'BatchUser',
+        'password': 'hashedpassword',
+        'creditBalance': 70.0,
+        'createdAt': '2025-01-01T00:00:00.000Z',
+        'updatedAt': '2025-01-02T00:00:00.000Z',
+        '__v': 0,
+        'paymentProcessing': false,
+        'expiryDaysRemaining': 5,
+        'expiringCredits': 70.0,
+        'expiringBatches': [
+          {'amount': 20.0, 'expiryDaysRemaining': 5},
+          {'amount': 50.0, 'expiryDaysRemaining': 20},
+        ],
+      };
+
+      final user = User.fromJson(json);
+      expect(user.expiringBatches.length, 2);
+      expect(user.expiringBatches[0].amount, 20.0);
+      expect(user.expiringBatches[0].daysRemaining, 5);
+      expect(user.expiringBatches[1].amount, 50.0);
+      expect(user.expiringBatches[1].daysRemaining, 20);
+
+      final output = user.toJson();
+      expect(output['expiringBatches'], isNotNull);
+      expect((output['expiringBatches'] as List).length, 2);
+    });
+
+    testWidgets('ProfileScreen renders single credit expiry nudge', (
+      WidgetTester tester,
+    ) async {
+      SharedPreferences.setMockInitialValues({});
+      CreditService.instance.updateCredits(50.0);
+      CreditService.instance.updateExpiryInfo(15, 50.0, [
+        const CreditBatchExpiry(amount: 50.0, daysRemaining: 15),
+      ]);
+
+      await tester.pumpWidget(const MaterialApp(home: ProfileScreen()));
+      await tester.pump(const Duration(seconds: 1));
+      await tester.pumpAndSettle();
+
+      expect(find.text("50 credits expire in 15 days"), findsOneWidget);
+    });
+
+    testWidgets('ProfileScreen renders multiple credit expiry batches nudge', (
+      WidgetTester tester,
+    ) async {
+      SharedPreferences.setMockInitialValues({});
+      CreditService.instance.updateCredits(70.0);
+      CreditService.instance.updateExpiryInfo(3, 70.0, [
+        const CreditBatchExpiry(amount: 20.0, daysRemaining: 3),
+        const CreditBatchExpiry(amount: 50.0, daysRemaining: 25),
+      ]);
+
+      await tester.pumpWidget(const MaterialApp(home: ProfileScreen()));
+      await tester.pump(const Duration(seconds: 1));
+      await tester.pumpAndSettle();
+
+      expect(find.text("Expiring Credits"), findsOneWidget);
+      expect(find.text("20 credits in 3 days"), findsOneWidget);
+      expect(find.text("50 credits in 25 days"), findsOneWidget);
+    });
+
+    testWidgets('ForgotPasswordScreen renders initial inputs and handles validation', (
+      WidgetTester tester,
+    ) async {
+      await tester.pumpWidget(const MaterialApp(home: ForgotPasswordScreen()));
+
+      expect(find.text('Reset your password'), findsOneWidget);
+      expect(find.text('Email address'), findsOneWidget);
+      expect(find.text('Send reset code'), findsOneWidget);
+
+      // Tap Send reset code with empty email
+      await tester.tap(find.text('Send reset code'));
+      await tester.pump();
+      expect(find.text('Enter a valid email address.'), findsOneWidget);
+
+      // Enter email without @
+      await tester.enterText(find.widgetWithText(TextField, 'Email address'), 'invalidemail');
+      await tester.tap(find.text('Send reset code'));
+      await tester.pump();
+      expect(find.text('Enter a valid email address.'), findsOneWidget);
+    });
+
+    testWidgets('ForgotPasswordScreen accepts initialEmail parameter', (
+      WidgetTester tester,
+    ) async {
+      await tester.pumpWidget(const MaterialApp(
+        home: ForgotPasswordScreen(initialEmail: 'test@example.com'),
+      ));
+
+      expect(find.text('test@example.com'), findsOneWidget);
     });
   });
 }

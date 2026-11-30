@@ -33,9 +33,11 @@ async function resendOtpHandler(req: NextRequest) {
             );
         }
 
-        // 2. Check cooldown on latest OTP
-        const latestOtp = await OtpVerification.findOne({ email: normalizedEmail })
-            .sort({ createdAt: -1 });
+        // 2. Check cooldown on latest email verification OTP
+        const latestOtp = await OtpVerification.findOne({
+            email: normalizedEmail,
+            $or: [{ purpose: "email_verification" }, { purpose: { $exists: false } }, { purpose: null }],
+        }).sort({ createdAt: -1 });
 
         if (latestOtp) {
             const timeSinceLastResend = Date.now() - new Date(latestOtp.lastResentAt).getTime();
@@ -55,12 +57,16 @@ async function resendOtpHandler(req: NextRequest) {
         const otp = crypto.randomInt(100000, 1000000).toString();
         const hashedOtp = await hashPassword(otp);
 
-        // 4. Invalidate previous OTPs
-        await OtpVerification.deleteMany({ email: normalizedEmail });
+        // 4. Invalidate previous email verification OTPs
+        await OtpVerification.deleteMany({
+            email: normalizedEmail,
+            $or: [{ purpose: "email_verification" }, { purpose: { $exists: false } }, { purpose: null }],
+        });
 
         // 5. Store new hashed OTP
         await OtpVerification.create({
             email: normalizedEmail,
+            purpose: "email_verification",
             hashedOtp,
             expiresAt: new Date(Date.now() + 10 * 60 * 1000), // 10 minutes
             attempts: 0,

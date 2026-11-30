@@ -4,6 +4,7 @@ import Payment from "@/models/Payment";
 import connectDB from "@/helper/connect-db";
 import { verifyToken } from "@/helper/jwt-helper";
 import { resolvePlayStoreProduct, findExistingPurchase } from "@/helper/playstore-helper";
+import { addRechargeCredits, getCreditExpiryInfo } from "@/helper/credit-helper";
 
 export async function POST(req: NextRequest) {
     try {
@@ -89,14 +90,13 @@ export async function POST(req: NextRequest) {
             console.log(`ℹ️ Google Play service account not set in env; accepting client receipt token for product: ${productId}`);
         }
 
-        // 6. Grant credits to user
-        const previousBalance = user.creditBalance || 0;
-        user.creditBalance = Number((previousBalance + productConfig.credits).toFixed(2));
-        await user.save();
-
         const cleanOrderId = orderId || `GPA.${Date.now()}-${Math.floor(Math.random() * 100000)}`;
 
-        // 7. Record payment transaction in database
+        // 6. Grant recharge credits to user with 30-day dynamic expiration
+        const rechargeResult = addRechargeCredits(user, productConfig.credits, cleanOrderId, 30);
+        await user.save();
+
+        // 7. Record payment transaction in database with expiresAt
         const payment = await Payment.create({
             userId: user._id,
             username: user.username,
@@ -107,6 +107,7 @@ export async function POST(req: NextRequest) {
             currency: "INR",
             status: "confirmed",
             credits: productConfig.credits,
+            expiresAt: rechargeResult.expiresAt,
             metadata: {
                 provider: "playstore",
                 orderId: cleanOrderId,
@@ -114,21 +115,29 @@ export async function POST(req: NextRequest) {
                 packageName,
                 productTitle: productConfig.title,
                 verifiedAt: new Date(),
+                expiresAt: rechargeResult.expiresAt,
+                validityDays: 30,
             },
         });
 
+        const expiryInfo = getCreditExpiryInfo(user);
+
         console.log(
-            `🛒 Play Store Purchase verified: User ${user.username} bought ${productConfig.title} (+${productConfig.credits} credits). New balance: ${user.creditBalance}`
+            `🛒 Play Store Purchase verified: User ${user.username} bought ${productConfig.title} (+${productConfig.credits} credits). New balance: ${user.creditBalance} (Expires in ${expiryInfo.expiryDaysRemaining} days)`
         );
 
         return NextResponse.json(
             {
                 success: true,
-                message: `Successfully purchased ${productConfig.title}! +${productConfig.credits} credits added.`,
+                message: `Successfully purchased ${productConfig.title}! +${productConfig.credits} credits added (Valid for 30 days).`,
                 creditBalance: user.creditBalance,
                 creditsAdded: productConfig.credits,
                 paymentId: payment._id,
                 orderId: cleanOrderId,
+                expiryDaysRemaining: expiryInfo.expiryDaysRemaining,
+                expiringCredits: expiryInfo.expiringCredits,
+                nextCreditExpiryDate: expiryInfo.nextCreditExpiryDate,
+                expiringBatches: expiryInfo.expiringBatches,
             },
             { status: 200 }
         );

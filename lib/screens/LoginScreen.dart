@@ -2,6 +2,7 @@ import 'package:ai_girlfriend/api/AuthApi.dart';
 import 'package:ai_girlfriend/screens/EmailVerificationScreen.dart';
 import 'package:ai_girlfriend/screens/HomeScreen.dart';
 import 'package:ai_girlfriend/screens/RegisterScreen.dart';
+import 'package:ai_girlfriend/screens/forgot_password_screen.dart';
 import 'package:flutter/material.dart';
 
 class LoginScreen extends StatefulWidget {
@@ -348,6 +349,13 @@ class _LoginScreenState extends State<LoginScreen> {
                             },
                           ),
                           const SizedBox(height: 32),
+                          Align(
+                            alignment: Alignment.centerRight,
+                            child: TextButton(
+                              onPressed: _isLoading ? null : () => Navigator.push(context, MaterialPageRoute(builder: (_) => ForgotPasswordScreen(initialEmail: _identifierController.text.contains('@') ? _identifierController.text.trim() : ''))),
+                              child: const Text('Forgot password?', style: TextStyle(color: Color(0xFFE91E63))),
+                            ),
+                          ),
                           SizedBox(
                             width: double.infinity,
                             height: 50,

@@ -1,11 +1,21 @@
 import mongoose, { Document, Model } from "mongoose";
 
+export interface ICreditBatch {
+    _id?: mongoose.Types.ObjectId;
+    credits: number;
+    remaining: number;
+    expiresAt: Date;
+    createdAt?: Date;
+    paymentId?: string;
+}
+
 export interface IUser {
     email?: string;
     isEmailVerified?: boolean;
     username: string;
     password: string;
     creditBalance: number;
+    creditBatches?: ICreditBatch[];
     paymentProcessing: boolean;
     gender?: "male" | "female" | string;
     referralCode?: string;
@@ -51,6 +61,15 @@ const userSchema = new mongoose.Schema<IUserDocument>(
             default: 1.00,
             min: 0,
         },
+        creditBatches: [
+            {
+                credits: { type: Number, required: true },
+                remaining: { type: Number, required: true },
+                expiresAt: { type: Date, required: true, index: true },
+                createdAt: { type: Date, default: Date.now },
+                paymentId: { type: String },
+            },
+        ],
         paymentProcessing: {
             type: Boolean,
             default: false,

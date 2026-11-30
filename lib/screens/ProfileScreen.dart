@@ -25,6 +25,9 @@ class _ProfileScreenState extends State<ProfileScreen> with RouteAware {
   String email = "";
   String? gender;
   bool paymentProcessing = false;
+  int? expiryDaysRemaining;
+  double? expiringCredits;
+  List<CreditBatchExpiry> expiringBatches = [];
   final _RegistrationApis = RegistrationApis();
   bool isLoading = true;
   bool isRefreshing = false;
@@ -34,8 +37,13 @@ class _ProfileScreenState extends State<ProfileScreen> with RouteAware {
     super.initState();
     credits = CreditService.instance.creditsNotifier.value;
     paymentProcessing = CreditService.instance.paymentProcessingNotifier.value;
+    expiryDaysRemaining = CreditService.instance.expiryDaysNotifier.value;
+    expiringCredits = CreditService.instance.expiringCreditsNotifier.value;
+    expiringBatches = CreditService.instance.expiringBatchesNotifier.value;
     CreditService.instance.creditsNotifier.addListener(_onCreditsChanged);
     CreditService.instance.paymentProcessingNotifier.addListener(_onPaymentProcessingChanged);
+    CreditService.instance.expiryDaysNotifier.addListener(_onExpiryChanged);
+    CreditService.instance.expiringBatchesNotifier.addListener(_onExpiryChanged);
     _loadUserData();
   }
 
@@ -55,6 +63,16 @@ class _ProfileScreenState extends State<ProfileScreen> with RouteAware {
     }
   }
 
+  void _onExpiryChanged() {
+    if (mounted) {
+      setState(() {
+        expiryDaysRemaining = CreditService.instance.expiryDaysNotifier.value;
+        expiringCredits = CreditService.instance.expiringCreditsNotifier.value;
+        expiringBatches = CreditService.instance.expiringBatchesNotifier.value;
+      });
+    }
+  }
+
   @override
   void didChangeDependencies() {
     super.didChangeDependencies();
@@ -68,6 +86,8 @@ class _ProfileScreenState extends State<ProfileScreen> with RouteAware {
   void dispose() {
     CreditService.instance.creditsNotifier.removeListener(_onCreditsChanged);
     CreditService.instance.paymentProcessingNotifier.removeListener(_onPaymentProcessingChanged);
+    CreditService.instance.expiryDaysNotifier.removeListener(_onExpiryChanged);
+    CreditService.instance.expiringBatchesNotifier.removeListener(_onExpiryChanged);
     routeObserver.unsubscribe(this);
     super.dispose();
   }
@@ -84,6 +104,11 @@ class _ProfileScreenState extends State<ProfileScreen> with RouteAware {
     if (user != null) {
       CreditService.instance.updateCredits(user.creditBalance);
       CreditService.instance.updatePaymentProcessing(user.paymentProcessing);
+      CreditService.instance.updateExpiryInfo(
+        user.expiryDaysRemaining,
+        user.expiringCredits,
+        user.expiringBatches,
+      );
     }
     if (mounted) {
       setState(() {
@@ -91,6 +116,9 @@ class _ProfileScreenState extends State<ProfileScreen> with RouteAware {
         username = user?.username ?? "";
         email = user?.email ?? "";
         gender = user?.gender;
+        expiryDaysRemaining = user?.expiryDaysRemaining ?? CreditService.instance.expiryDaysNotifier.value;
+        expiringCredits = user?.expiringCredits ?? CreditService.instance.expiringCreditsNotifier.value;
+        expiringBatches = user?.expiringBatches ?? CreditService.instance.expiringBatchesNotifier.value;
         isLoading = false;
         paymentProcessing = user?.paymentProcessing ?? CreditService.instance.paymentProcessingNotifier.value;
       });
@@ -104,6 +132,9 @@ class _ProfileScreenState extends State<ProfileScreen> with RouteAware {
       setState(() {
         credits = CreditService.instance.creditsNotifier.value;
         paymentProcessing = CreditService.instance.paymentProcessingNotifier.value;
+        expiryDaysRemaining = CreditService.instance.expiryDaysNotifier.value;
+        expiringCredits = CreditService.instance.expiringCreditsNotifier.value;
+        expiringBatches = CreditService.instance.expiringBatchesNotifier.value;
         isRefreshing = false;
       });
       if (showFeedback) {
@@ -190,6 +221,175 @@ class _ProfileScreenState extends State<ProfileScreen> with RouteAware {
 
   void _openReportBugDialog() {
     ReportBugDialog.show(context, initialEmail: email);
+  }
+
+  List<CreditBatchExpiry> get _effectiveExpiringBatches {
+    if (expiringBatches.isNotEmpty) {
+      return expiringBatches;
+    }
+    if (expiryDaysRemaining != null &&
+        expiryDaysRemaining! > 0 &&
+        expiringCredits != null &&
+        expiringCredits! > 0) {
+      return [
+        CreditBatchExpiry(
+          amount: expiringCredits!,
+          daysRemaining: expiryDaysRemaining!,
+        ),
+      ];
+    }
+    return [];
+  }
+
+  String _formatCreditAmount(double amount) {
+    if (amount == amount.truncateToDouble()) {
+      return amount.toInt().toString();
+    }
+    return amount.toStringAsFixed(1);
+  }
+
+  Widget _buildCreditExpiryNudge() {
+    final batches = _effectiveExpiringBatches;
+    if (batches.isEmpty) return const SizedBox.shrink();
+
+    final hasUrgent = batches.any((b) => b.daysRemaining <= 3);
+
+    // Single batch: sleek, compact nudge pill
+    if (batches.length == 1) {
+      final b = batches.first;
+      final isUrgent = b.daysRemaining <= 3;
+      final amountStr = _formatCreditAmount(b.amount);
+      final dayStr = "${b.daysRemaining} day${b.daysRemaining == 1 ? '' : 's'}";
+
+      return Container(
+        margin: const EdgeInsets.only(top: 8),
+        padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
+        decoration: BoxDecoration(
+          color: isUrgent
+              ? const Color(0xFFFF5722).withOpacity(0.14)
+              : Colors.amber.withOpacity(0.12),
+          borderRadius: BorderRadius.circular(14),
+          border: Border.all(
+            color: isUrgent
+                ? const Color(0xFFFF7043).withOpacity(0.5)
+                : Colors.amber.withOpacity(0.38),
+            width: 1,
+          ),
+        ),
+        child: Row(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Icon(
+              isUrgent ? Icons.timer_outlined : Icons.schedule_rounded,
+              size: 14,
+              color: isUrgent ? const Color(0xFFFF7043) : Colors.amberAccent,
+            ),
+            const SizedBox(width: 6),
+            Text(
+              "$amountStr credit${b.amount == 1 ? '' : 's'} expire in $dayStr",
+              style: TextStyle(
+                color: isUrgent ? const Color(0xFFFF8A65) : Colors.amberAccent,
+                fontSize: 12,
+                fontWeight: FontWeight.w600,
+              ),
+            ),
+          ],
+        ),
+      );
+    }
+
+    // Multiple batches: A stylish nudge container showing each expiring amount and validity
+    return Container(
+      margin: const EdgeInsets.only(top: 10),
+      padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
+      decoration: BoxDecoration(
+        color: hasUrgent
+            ? const Color(0xFF261814)
+            : const Color(0xFF201B12),
+        borderRadius: BorderRadius.circular(14),
+        border: Border.all(
+          color: hasUrgent
+              ? const Color(0xFFFF7043).withOpacity(0.4)
+              : Colors.amber.withOpacity(0.35),
+          width: 1,
+        ),
+      ),
+      child: Column(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          Row(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Icon(
+                hasUrgent ? Icons.timer_outlined : Icons.schedule_rounded,
+                size: 13,
+                color: hasUrgent ? const Color(0xFFFF7043) : Colors.amberAccent,
+              ),
+              const SizedBox(width: 5),
+              Text(
+                "Expiring Credits",
+                style: TextStyle(
+                  color: hasUrgent ? const Color(0xFFFF8A65) : Colors.amberAccent,
+                  fontSize: 12,
+                  fontWeight: FontWeight.bold,
+                  letterSpacing: 0.2,
+                ),
+              ),
+            ],
+          ),
+          const SizedBox(height: 7),
+          Wrap(
+            alignment: WrapAlignment.center,
+            spacing: 8,
+            runSpacing: 6,
+            children: batches.map((b) {
+              final isUrgent = b.daysRemaining <= 3;
+              final amountStr = _formatCreditAmount(b.amount);
+              final dayStr = "${b.daysRemaining} day${b.daysRemaining == 1 ? '' : 's'}";
+
+              return Container(
+                padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 4),
+                decoration: BoxDecoration(
+                  color: isUrgent
+                      ? const Color(0xFFFF5722).withOpacity(0.2)
+                      : Colors.amber.withOpacity(0.12),
+                  borderRadius: BorderRadius.circular(10),
+                  border: Border.all(
+                    color: isUrgent
+                        ? const Color(0xFFFF7043).withOpacity(0.5)
+                        : Colors.amber.withOpacity(0.35),
+                    width: 0.9,
+                  ),
+                ),
+                child: Row(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    if (isUrgent) ...[
+                      const Icon(
+                        Icons.priority_high_rounded,
+                        size: 12,
+                        color: Color(0xFFFF8A65),
+                      ),
+                      const SizedBox(width: 3),
+                    ],
+                    Text(
+                      "$amountStr credits in $dayStr",
+                      style: TextStyle(
+                        color: isUrgent
+                            ? const Color(0xFFFFAB91)
+                            : Colors.amber.shade200,
+                        fontSize: 11.5,
+                        fontWeight: FontWeight.w600,
+                      ),
+                    ),
+                  ],
+                ),
+              );
+            }).toList(),
+          ),
+        ],
+      ),
+    );
   }
 
   @override
@@ -311,6 +511,7 @@ class _ProfileScreenState extends State<ProfileScreen> with RouteAware {
                           fontWeight: FontWeight.w500,
                         ),
                       ),
+                      _buildCreditExpiryNudge(),
                       const SizedBox(height: 16),
                       // Watch Ads Banner near Credits section
                       Container(
@@ -351,7 +552,7 @@ class _ProfileScreenState extends State<ProfileScreen> with RouteAware {
                                   ),
                                   const SizedBox(height: 2),
                                   Text(
-                                    "Earn +2 credits per ad (watch 5, 10, 20+)",
+                                    "Earn +0.5 credits per ad (watch 5, 10, 20+)",
                                     style: TextStyle(
                                       color: Colors.white.withOpacity(0.7),
                                       fontSize: 12,
@@ -370,7 +571,7 @@ class _ProfileScreenState extends State<ProfileScreen> with RouteAware {
                                 ),
                               ),
                               child: const Text(
-                                "+2 📺",
+                                "+0.5 📺",
                                 style: TextStyle(
                                   color: Colors.white,
                                   fontWeight: FontWeight.bold,
@@ -463,7 +664,7 @@ class _ProfileScreenState extends State<ProfileScreen> with RouteAware {
                             ),
                             _buildProfileTile(
                               Icons.play_circle_filled,
-                              "Watch Ads (+2 Free Credits)",
+                              "Watch Ads (+0.5 Free Credits)",
                               _watchAdForCredits,
                             ),
                             _buildProfileTile(

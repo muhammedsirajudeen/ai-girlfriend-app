@@ -168,6 +168,11 @@ class PlayStoreService {
       }
 
       CreditService.instance.updateCredits(res.creditBalance);
+      CreditService.instance.updateExpiryInfo(
+        res.expiryDaysRemaining,
+        res.expiringCredits,
+        res.expiringBatches,
+      );
       _onPurchaseSuccess?.call(res.creditBalance);
     } catch (e) {
       debugPrint("❌ Failed to verify purchase with backend: $e");
@@ -250,6 +255,11 @@ class PlayStoreService {
                   );
                 }
                 CreditService.instance.updateCredits(res.creditBalance);
+      CreditService.instance.updateExpiryInfo(
+        res.expiryDaysRemaining,
+        res.expiringCredits,
+        res.expiringBatches,
+      );
       _onPurchaseSuccess?.call(res.creditBalance);
               } catch (e) {
                 if (context.mounted) {

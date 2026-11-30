@@ -3,6 +3,7 @@ import getUserGivenAccessToken from "@/helper/userHelper";
 import { withLoggingAndErrorHandling } from "@/decorator/dbDecorator";
 import Payment from "@/models/Payment";
 import { GoogleGenerativeAI } from "@google/generative-ai";
+import { deductCredits } from "@/helper/credit-helper";
 
 const TTS_COST = 4;
 const genAI = new GoogleGenerativeAI(process.env.GEMINI_KEY as string);
@@ -55,7 +56,7 @@ Rules:
 
 Manglish: ${text}`;
 
-        const geminiModel = genAI.getGenerativeModel({ model: "gemini-2.5-flash" });
+        const geminiModel = genAI.getGenerativeModel({ model: "gemini-3.8-flash" });
         const result = await geminiModel.generateContent(prompt);
         const transliterated = result.response.text().trim();
 
@@ -286,8 +287,8 @@ async function ttsHandler(req: NextRequest) {
         );
     }
 
-    // Deduct TTS credits
-    user.creditBalance = Number(Math.max(0, (user.creditBalance || 0) - TTS_COST).toFixed(2));
+    // Deduct TTS credits (consumes expiring recharge credits first)
+    deductCredits(user, TTS_COST);
     await user.save();
 
     // Record audit entry in payment history

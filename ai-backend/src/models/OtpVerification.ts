@@ -2,6 +2,7 @@ import mongoose, { Document, Model, Schema } from "mongoose";
 
 export interface IOtpVerification {
     email: string;
+    purpose?: "email_verification" | "password_reset";
     hashedOtp: string;
     expiresAt: Date;
     attempts: number;
@@ -22,6 +23,12 @@ const otpVerificationSchema = new Schema<IOtpVerificationDocument>(
             required: true,
             lowercase: true,
             trim: true,
+            index: true,
+        },
+        purpose: {
+            type: String,
+            enum: ["email_verification", "password_reset"],
+            default: "email_verification",
             index: true,
         },
         hashedOtp: {
@@ -53,8 +60,11 @@ const otpVerificationSchema = new Schema<IOtpVerificationDocument>(
     { timestamps: true }
 );
 
+if (mongoose.models.OtpVerification) {
+    delete (mongoose.models as any).OtpVerification;
+}
+
 const OtpVerification: Model<IOtpVerificationDocument> =
-    mongoose.models.OtpVerification ||
     mongoose.model<IOtpVerificationDocument>("OtpVerification", otpVerificationSchema);
 
 export default OtpVerification;

@@ -79,7 +79,7 @@ class CharacterAvatarList extends StatelessWidget {
               ),
             ),
             icon: const Icon(Icons.play_circle_fill, size: 18),
-            label: const Text("Watch Ad (+2)"),
+            label: const Text("Watch Ad (+0.5)"),
             onPressed: () {
               Navigator.pop(context);
               AdRewardDialog.show(
@@ -87,7 +87,7 @@ class CharacterAvatarList extends StatelessWidget {
                 onRewardEarned: (newBalance) {
                   ScaffoldMessenger.of(context).showSnackBar(
                     SnackBar(
-                      content: Text("Earned +2 credits! Balance: $newBalance"),
+                      content: Text("Earned +0.5 credits! Balance: $newBalance"),
                       backgroundColor: Colors.pinkAccent,
                     ),
                   );

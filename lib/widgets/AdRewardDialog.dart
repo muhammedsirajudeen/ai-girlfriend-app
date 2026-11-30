@@ -242,7 +242,7 @@ class _AdRewardDialogState extends State<AdRewardDialog>
                         ),
                         const SizedBox(width: 10),
                         Text(
-                          _adCompleted ? 'Reward received' : '+2 credits',
+                          _adCompleted ? 'Reward received' : '+0.5 credits',
                           style: const TextStyle(
                             color: Colors.white,
                             fontSize: 18,

@@ -284,7 +284,7 @@ class _ChatScreenState extends State<ChatScreen> with TickerProviderStateMixin {
               ),
             ),
             icon: const Icon(Icons.play_circle_fill, size: 18),
-            label: const Text("Watch Ad (+2)"),
+            label: const Text("Watch Ad (+0.5)"),
             onPressed: () {
               Navigator.pop(context);
               AdRewardDialog.show(
@@ -293,7 +293,7 @@ class _ChatScreenState extends State<ChatScreen> with TickerProviderStateMixin {
                   CreditService.instance.updateCredits(newBalance);
                   ScaffoldMessenger.of(context).showSnackBar(
                     SnackBar(
-                      content: Text("Earned +2 credits! Balance: $newBalance"),
+                      content: Text("Earned +0.5 credits! Balance: $newBalance"),
                       backgroundColor: Colors.pinkAccent,
                     ),
                   );
@@ -339,6 +339,13 @@ class _ChatScreenState extends State<ChatScreen> with TickerProviderStateMixin {
 
   void _onMessage(String message) {
     if (message == 'Credit') {
+      if (messages.isNotEmpty &&
+          messages.last["sender"] == "ai" &&
+          (messages.last["text"] as String).isEmpty) {
+        setState(() {
+          messages.removeLast();
+        });
+      }
       _showCreditPopup();
       return;
     } else if (messages.isNotEmpty && messages.last["sender"] == "ai") {
@@ -393,18 +400,29 @@ class _ChatScreenState extends State<ChatScreen> with TickerProviderStateMixin {
 
     try {
       await _chatApi.streamChat(userMessage, token, widget.id, _onMessage);
+      if (mounted &&
+          messages.isNotEmpty &&
+          messages.last["sender"] == "ai" &&
+          (messages.last["text"] as String).trim().isEmpty) {
+        setState(() {
+          messages.last["text"] =
+              "Sorry darling, I couldn't hear that. Could you say that again? 💕";
+        });
+      }
     } catch (e) {
       print("Error in _sendMessage: $e");
-      if (messages.isNotEmpty && messages.last["sender"] == "ai") {
+      if (mounted && messages.isNotEmpty && messages.last["sender"] == "ai") {
         setState(() {
           messages.last["text"] =
               "Sorry darling, something went wrong. Please try again. 💔";
         });
       }
     } finally {
-      setState(() => _isLoading = false);
-      _scrollToBottom(force: true);
-      _focusNode.requestFocus();
+      if (mounted) {
+        setState(() => _isLoading = false);
+        _scrollToBottom(force: true);
+        _focusNode.requestFocus();
+      }
     }
   }
 
@@ -1035,7 +1053,16 @@ class _ChatScreenState extends State<ChatScreen> with TickerProviderStateMixin {
                                 ],
                               ),
                               child: text.isEmpty && !isUser
-                                  ? _buildTypingIndicator()
+                                  ? (_isLoading
+                                      ? _buildTypingIndicator()
+                                      : const Text(
+                                          "Sorry darling, message could not be loaded. 💔",
+                                          style: TextStyle(
+                                            color: Colors.white70,
+                                            fontSize: 14,
+                                            fontStyle: FontStyle.italic,
+                                          ),
+                                        ))
                                   : Text(
                                       text,
                                       style: const TextStyle(
@@ -1447,9 +1474,9 @@ class _ChatScreenState extends State<ChatScreen> with TickerProviderStateMixin {
           const SizedBox(width: 8),
           InkWell(
             borderRadius: BorderRadius.circular(25),
-            onTap: _isLoadingHistory
+            onTap: (_isLoadingHistory || _isLoading)
                 ? null
-                : _sendMessage, // ✅ Disable send while loading
+                : _sendMessage,
             child: Container(
               width: 50,
               height: 50,

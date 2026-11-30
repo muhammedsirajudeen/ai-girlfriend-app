@@ -3,6 +3,39 @@ import 'package:ai_girlfriend/services/ApiClient.dart';
 import 'package:ai_girlfriend/services/StorageService.dart';
 import 'package:dio/dio.dart';
 
+class CreditBatchExpiry {
+  final double amount;
+  final int daysRemaining;
+  final DateTime? expiresAt;
+
+  const CreditBatchExpiry({
+    required this.amount,
+    required this.daysRemaining,
+    this.expiresAt,
+  });
+
+  factory CreditBatchExpiry.fromJson(Map<String, dynamic> json) {
+    return CreditBatchExpiry(
+      amount: (json['amount'] as num?)?.toDouble() ??
+          (json['remaining'] as num?)?.toDouble() ??
+          (json['credits'] as num?)?.toDouble() ??
+          0.0,
+      daysRemaining: (json['expiryDaysRemaining'] as num?)?.toInt() ??
+          (json['daysRemaining'] as num?)?.toInt() ??
+          0,
+      expiresAt: json['expiresAt'] != null
+          ? DateTime.tryParse(json['expiresAt'].toString())
+          : null,
+    );
+  }
+
+  Map<String, dynamic> toJson() => {
+    'amount': amount,
+    'expiryDaysRemaining': daysRemaining,
+    if (expiresAt != null) 'expiresAt': expiresAt!.toIso8601String(),
+  };
+}
+
 class User {
   final String id;
   final String? email;
@@ -18,6 +51,10 @@ class User {
   final String? referralCode;
   final int referralCount;
   final double totalReferralCreditsEarned;
+  final int? expiryDaysRemaining;
+  final double? expiringCredits;
+  final DateTime? nextCreditExpiryDate;
+  final List<CreditBatchExpiry> expiringBatches;
 
   User({
     required this.id,
@@ -34,9 +71,57 @@ class User {
     this.referralCode,
     this.referralCount = 0,
     this.totalReferralCreditsEarned = 0.0,
+    this.expiryDaysRemaining,
+    this.expiringCredits,
+    this.nextCreditExpiryDate,
+    this.expiringBatches = const [],
   });
 
   factory User.fromJson(Map<String, dynamic> json) {
+    List<CreditBatchExpiry> parsedBatches = [];
+    if (json['expiringBatches'] is List) {
+      parsedBatches = (json['expiringBatches'] as List)
+          .map((b) => CreditBatchExpiry.fromJson(b as Map<String, dynamic>))
+          .where((b) => b.amount > 0 && b.daysRemaining > 0)
+          .toList();
+    } else if (json['creditBatches'] is List) {
+      final now = DateTime.now();
+      final batches = <CreditBatchExpiry>[];
+      for (final b in json['creditBatches'] as List) {
+        if (b is Map<String, dynamic>) {
+          final remaining = (b['remaining'] as num?)?.toDouble() ?? 0.0;
+          final expiresAtStr = b['expiresAt']?.toString();
+          final expiresAt = expiresAtStr != null ? DateTime.tryParse(expiresAtStr) : null;
+          if (remaining > 0 && expiresAt != null && expiresAt.isAfter(now)) {
+            final diff = expiresAt.difference(now);
+            final days = diff.inHours <= 0 ? 1 : (diff.inHours / 24).ceil();
+            batches.add(CreditBatchExpiry(
+              amount: remaining,
+              daysRemaining: days <= 0 ? 1 : days,
+              expiresAt: expiresAt,
+            ));
+          }
+        }
+      }
+      batches.sort((a, b) => a.daysRemaining.compareTo(b.daysRemaining));
+      parsedBatches = batches;
+    }
+
+    if (parsedBatches.isEmpty &&
+        json['expiryDaysRemaining'] != null &&
+        json['expiringCredits'] != null &&
+        (json['expiringCredits'] as num).toDouble() > 0) {
+      parsedBatches = [
+        CreditBatchExpiry(
+          amount: (json['expiringCredits'] as num).toDouble(),
+          daysRemaining: (json['expiryDaysRemaining'] as num).toInt(),
+          expiresAt: json['nextCreditExpiryDate'] != null
+              ? DateTime.tryParse(json['nextCreditExpiryDate'].toString())
+              : null,
+        ),
+      ];
+    }
+
     return User(
       id: json['_id'] as String,
       email: json['email'] as String?,
@@ -57,6 +142,12 @@ class User {
       referralCount: (json['referralCount'] as num?)?.toInt() ?? 0,
       totalReferralCreditsEarned:
           (json['totalReferralCreditsEarned'] as num?)?.toDouble() ?? 0.0,
+      expiryDaysRemaining: (json['expiryDaysRemaining'] as num?)?.toInt(),
+      expiringCredits: (json['expiringCredits'] as num?)?.toDouble(),
+      nextCreditExpiryDate: json['nextCreditExpiryDate'] != null
+          ? DateTime.tryParse(json['nextCreditExpiryDate'].toString())
+          : null,
+      expiringBatches: parsedBatches,
     );
   }
 
@@ -68,6 +159,12 @@ class User {
       'username': username,
       'password': password,
       'creditBalance': creditBalance,
+      if (expiryDaysRemaining != null) 'expiryDaysRemaining': expiryDaysRemaining,
+      if (expiringCredits != null) 'expiringCredits': expiringCredits,
+      if (nextCreditExpiryDate != null)
+        'nextCreditExpiryDate': nextCreditExpiryDate!.toIso8601String(),
+      if (expiringBatches.isNotEmpty)
+        'expiringBatches': expiringBatches.map((b) => b.toJson()).toList(),
       'createdAt': createdAt.toIso8601String(),
       'updatedAt': updatedAt.toIso8601String(),
       '__v': v,
@@ -230,6 +327,44 @@ class AuthResponse {
 }
 
 class RegistrationApis {
+  Future<AuthResponse> requestPasswordReset(String email) async {
+    try {
+      final response = await ApiClient.dio.post(
+        '/auth/forgot-password',
+        data: json.encode({'email': email.trim()}),
+        options: Options(headers: {'Content-Type': 'application/json'}),
+      );
+      final message = response.data is Map<String, dynamic>
+          ? response.data['message'] as String? ?? 'If an account exists for that email, a reset code has been sent.'
+          : 'If an account exists for that email, a reset code has been sent.';
+      return AuthResponse(statusCode: response.statusCode ?? 200, message: message, email: email.trim());
+    } catch (e) {
+      if (e is DioException) {
+        final data = e.response?.data;
+        return AuthResponse(statusCode: e.response?.statusCode ?? 500, message: data is Map<String, dynamic> ? data['message'] as String? ?? 'Unable to send reset code' : 'Unable to send reset code', email: email.trim(), retryAfter: data is Map<String, dynamic> ? data['retryAfter'] as int? : null);
+      }
+      return AuthResponse(statusCode: 500, message: 'Unable to send reset code: $e', email: email.trim());
+    }
+  }
+
+  Future<AuthResponse> resetPassword({required String email, required String otp, required String newPassword}) async {
+    try {
+      final response = await ApiClient.dio.post(
+        '/auth/reset-password',
+        data: json.encode({'email': email.trim(), 'otp': otp.trim(), 'newPassword': newPassword}),
+        options: Options(headers: {'Content-Type': 'application/json'}),
+      );
+      final message = response.data is Map<String, dynamic> ? response.data['message'] as String? ?? 'Password reset successfully' : 'Password reset successfully';
+      return AuthResponse(statusCode: response.statusCode ?? 200, message: message, email: email.trim());
+    } catch (e) {
+      if (e is DioException) {
+        final data = e.response?.data;
+        return AuthResponse(statusCode: e.response?.statusCode ?? 500, message: data is Map<String, dynamic> ? data['message'] as String? ?? 'Password reset failed' : 'Password reset failed', email: email.trim());
+      }
+      return AuthResponse(statusCode: 500, message: 'Password reset failed: $e', email: email.trim());
+    }
+  }
+
   Future<AuthResponse> loginUser(String identifier, String password) async {
     try {
       final trimmedIdentifier = identifier.trim();
@@ -604,6 +739,10 @@ class RegistrationApis {
         return {
           'creditBalance': (response.data['creditBalance'] as num).toDouble(),
           'paymentProcessing': response.data['paymentProcessing'] as bool,
+          'expiryDaysRemaining': (response.data['expiryDaysRemaining'] as num?)?.toInt(),
+          'expiringCredits': (response.data['expiringCredits'] as num?)?.toDouble(),
+          'nextCreditExpiryDate': response.data['nextCreditExpiryDate'] as String?,
+          'expiringBatches': response.data['expiringBatches'],
         };
       } else {
         print("⚠️ Failed to refresh credits: ${response.statusMessage}");
@@ -615,7 +754,7 @@ class RegistrationApis {
     }
   }
 
-  /// Claims +2 free credits by watching an ad
+  /// Claims +0.5 free credits by watching an ad
   Future<Map<String, dynamic>?> claimAdReward() async {
     try {
       final token = await TokenStorage.getToken();

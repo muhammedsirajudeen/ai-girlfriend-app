@@ -39,7 +39,12 @@ async function verifyOtpHandler(req: NextRequest) {
         // 2. Find the latest OTP record
         const otpDoc = await OtpVerification.findOne({
             email: normalizedEmail,
-            used: false,
+            $or: [
+                { purpose: "email_verification" },
+                { purpose: { $exists: false } },
+                { purpose: null },
+            ],
+            used: { $ne: true },
         }).sort({ createdAt: -1 });
 
         if (!otpDoc) {

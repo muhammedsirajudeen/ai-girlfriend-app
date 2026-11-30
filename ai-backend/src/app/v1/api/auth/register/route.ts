@@ -144,12 +144,16 @@ async function registerHandler(req: NextRequest) {
         const otp = crypto.randomInt(100000, 1000000).toString();
         const hashedOtp = await hashPassword(otp);
 
-        // 9. Invalidate previous OTPs for this email
-        await OtpVerification.deleteMany({ email: normalizedEmail });
+        // 9. Invalidate previous email verification OTPs for this email
+        await OtpVerification.deleteMany({
+            email: normalizedEmail,
+            $or: [{ purpose: "email_verification" }, { purpose: { $exists: false } }, { purpose: null }],
+        });
 
         // 10. Store hashed OTP with 10-minute expiry
         await OtpVerification.create({
             email: normalizedEmail,
+            purpose: "email_verification",
             hashedOtp,
             expiresAt: new Date(Date.now() + 10 * 60 * 1000), // 10 minutes
             attempts: 0,

@@ -48,6 +48,7 @@ dependencies:
   in_app_update: ^4.2.5
   shorebird_code_push: ^2.0.7
   audioplayers: ^6.7.1
+  facebook_app_events: ^0.32.0
 dev_dependencies:
   flutter_test:
     sdk: flutter

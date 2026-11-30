@@ -32,8 +32,8 @@ export async function POST(req: NextRequest) {
             return NextResponse.json({ message: "User not found" }, { status: 404 });
         }
 
-        // 3. Grant 2 credits for watching an ad
-        const rewardCredits = 2.0;
+        // 3. Grant 0.5 credits for watching an ad
+        const rewardCredits = 0.5;
         user.creditBalance = Number(((user.creditBalance || 0) + rewardCredits).toFixed(2));
         await user.save();
 
@@ -48,7 +48,7 @@ export async function POST(req: NextRequest) {
             credits: rewardCredits,
             metadata: {
                 type: "ad_reward",
-                description: "Watched rewarded ad (+2 credits)",
+                description: "Watched rewarded ad (+0.5 credits)",
                 timestamp: new Date(),
             },
         });
@@ -57,7 +57,7 @@ export async function POST(req: NextRequest) {
 
         return NextResponse.json(
             {
-                message: "Ad reward granted! +2 credits added.",
+                message: "Ad reward granted! +0.5 credits added.",
                 creditsEarned: rewardCredits,
                 creditBalance: user.creditBalance,
             },
