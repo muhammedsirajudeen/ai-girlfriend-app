@@ -61,7 +61,7 @@ const otpVerificationSchema = new Schema<IOtpVerificationDocument>(
 );
 
 if (mongoose.models.OtpVerification) {
-    delete (mongoose.models as any).OtpVerification;
+    delete mongoose.models.OtpVerification;
 }
 
 const OtpVerification: Model<IOtpVerificationDocument> =

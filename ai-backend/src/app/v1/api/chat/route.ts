@@ -188,8 +188,8 @@ async function chatHandler(req: NextRequest) {
         systemInstruction: systemPrompt,
         generationConfig: {
             temperature: 0.85,
-            thinkingConfig: { thinkingBudget: 0 },
             maxOutputTokens: 300,
+            ...({ thinkingConfig: { thinkingBudget: 0 } } as Record<string, unknown>),
         },
     });
 

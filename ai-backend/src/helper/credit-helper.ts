@@ -1,4 +1,4 @@
-import { IUserDocument, ICreditBatch } from "@/models/User";
+import { IUserDocument } from "@/models/User";
 
 export const DEFAULT_RECHARGE_VALIDITY_DAYS = 30;
 

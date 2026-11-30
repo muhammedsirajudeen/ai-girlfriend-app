@@ -34,11 +34,13 @@ async function verifyHandler(req: NextRequest) {
 
     const expiryInfo = getCreditExpiryInfo(user);
 
-    const userObj = user.toObject();
-    (userObj as any).expiryDaysRemaining = expiryInfo.expiryDaysRemaining;
-    (userObj as any).expiringCredits = expiryInfo.expiringCredits;
-    (userObj as any).nextCreditExpiryDate = expiryInfo.nextCreditExpiryDate;
-    (userObj as any).expiringBatches = expiryInfo.expiringBatches;
+    const userObj = {
+        ...user.toObject(),
+        expiryDaysRemaining: expiryInfo.expiryDaysRemaining,
+        expiringCredits: expiryInfo.expiringCredits,
+        nextCreditExpiryDate: expiryInfo.nextCreditExpiryDate,
+        expiringBatches: expiryInfo.expiringBatches,
+    };
 
     return NextResponse.json(
         { message: "success", user: userObj },
