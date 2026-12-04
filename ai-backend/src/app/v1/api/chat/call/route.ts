@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from "next/server";
 import getUserGivenAccessToken from "@/helper/userHelper";
 import { withLoggingAndErrorHandling } from "@/decorator/dbDecorator";
 import Call from "@/models/Call";
+import { expireCreditsIfNeeded } from "@/helper/credit-helper";
 
 const MIN_CALL_CREDITS = 10;
 
@@ -43,6 +44,8 @@ async function callHandler(req: NextRequest) {
     if (!user) {
         return NextResponse.json({ message: "Unauthorized" }, { status: 401 });
     }
+
+    await expireCreditsIfNeeded(user);
 
     // Minimum 10 credits check
     const currentCredits = user.creditBalance ?? 0;

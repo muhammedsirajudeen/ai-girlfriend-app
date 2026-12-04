@@ -5,7 +5,9 @@ import { GoogleGenerativeAI } from "@google/generative-ai";
 import { withLoggingAndErrorHandling } from "@/decorator/dbDecorator";
 import Message from "@/models/Chat";
 import UserCharacter from "@/models/UserCharacter";
-import { deductCredits } from "@/helper/credit-helper";
+import { deductCredits, expireCreditsIfNeeded } from "@/helper/credit-helper";
+
+const CHAT_COST = 0.25;
 
 function getSystemPrompt(
     characterName: string,
@@ -90,7 +92,9 @@ async function chatHandler(req: NextRequest) {
         return NextResponse.json({ message: "User not found" }, { status: 404 });
     }
 
-    if (!user.creditBalance || user.creditBalance <= 0) {
+    await expireCreditsIfNeeded(user);
+
+    if (!user.creditBalance || user.creditBalance < CHAT_COST) {
         return NextResponse.json(
             { message: "Credits finished. Please recharge!" },
             { status: 402 }
@@ -240,7 +244,7 @@ async function chatHandler(req: NextRequest) {
                 }
 
                 // Deduct credits (consumes expiring recharge credits first)
-                deductCredits(user, 0.25);
+                deductCredits(user, CHAT_COST);
                 await user.save();
 
                 // End event

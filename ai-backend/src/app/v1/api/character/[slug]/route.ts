@@ -1,6 +1,7 @@
 import { withLoggingAndErrorHandling } from "@/decorator/dbDecorator";
 import getUserGivenAccessToken from "@/helper/userHelper";
 import UserCharacter from "@/models/UserCharacter";
+import { deductCredits, expireCreditsIfNeeded } from "@/helper/credit-helper";
 import { NextRequest, NextResponse } from "next/server";
 
 async function updateCharacterTraits(req: NextRequest) {
@@ -9,7 +10,8 @@ async function updateCharacterTraits(req: NextRequest) {
         if (!user) {
             return NextResponse.json({ message: "Unauthorized user" }, { status: 401 })
         }
-        if (user.creditBalance <= 0) {
+        await expireCreditsIfNeeded(user);
+        if (!user.creditBalance || user.creditBalance < 1) {
             return NextResponse.json({ message: "Recharge your credits" }, { status: 402 })
         }
         const { pathname } = req.nextUrl
@@ -30,7 +32,9 @@ async function updateCharacterTraits(req: NextRequest) {
         }
         character.characterName = body.characterName
         character.tags = body.tags ?? character.tags
-        user.creditBalance -= 1;
+        if (!deductCredits(user, 1)) {
+            return NextResponse.json({ message: "Recharge your credits" }, { status: 402 })
+        }
         await user.save()
         await character.save()
         return NextResponse.json({ message: "success" }, { status: 200 })

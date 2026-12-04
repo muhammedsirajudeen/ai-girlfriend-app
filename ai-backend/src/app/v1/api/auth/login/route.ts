@@ -4,6 +4,7 @@ import User from "@/models/User";
 import { verifyPassword } from "@/helper/bcrypt-helper";
 import { generateToken } from "@/helper/jwt-helper";
 import { withLoggingAndErrorHandling } from "@/decorator/dbDecorator";
+import { expireCreditsIfNeeded } from "@/helper/credit-helper";
 
 function escapeRegex(text: string): string {
     return text.replace(/[-[\]{}()*+?.,\\^$|#\s]/g, "\\$&");
@@ -56,6 +57,8 @@ async function loginHandler(req: NextRequest) {
             { status: 403 }
         );
     }
+
+    await expireCreditsIfNeeded(user);
 
     // Generate token
     const token = await generateToken({

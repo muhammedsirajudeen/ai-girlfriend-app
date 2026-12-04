@@ -73,6 +73,20 @@ export function checkAndExpireCredits(
 }
 
 /**
+ * Checks for expired recharge batches and saves the user document if any credits expired.
+ */
+export async function expireCreditsIfNeeded(
+    user: IUserDocument,
+    referenceDate: Date = new Date()
+): Promise<{ expiredCredits: number; hasExpired: boolean }> {
+    const result = checkAndExpireCredits(user, referenceDate);
+    if (result.hasExpired) {
+        await user.save();
+    }
+    return result;
+}
+
+/**
  * Deducts credits using FIFO order on expiring recharge batches first,
  * protecting free/non-expiring credits (ad rewards, referrals).
  */

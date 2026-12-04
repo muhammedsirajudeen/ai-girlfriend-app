@@ -3,7 +3,7 @@ import User from "@/models/User";
 import connectDB from "@/helper/connect-db";
 import { verifyToken } from "@/helper/jwt-helper";
 import { IUserDocument } from "@/models/User";
-import { getCreditExpiryInfo, checkAndExpireCredits } from "@/helper/credit-helper";
+import { getCreditExpiryInfo, expireCreditsIfNeeded } from "@/helper/credit-helper";
 
 export async function GET(req: NextRequest) {
     try {
@@ -33,10 +33,7 @@ export async function GET(req: NextRequest) {
             return NextResponse.json({ message: "User not found" }, { status: 404 });
         }
 
-        const { hasExpired } = checkAndExpireCredits(user);
-        if (hasExpired) {
-            await user.save();
-        }
+        await expireCreditsIfNeeded(user);
 
         const expiryInfo = getCreditExpiryInfo(user);
 

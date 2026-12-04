@@ -12,6 +12,12 @@ import {
 import { POST as playStoreVerifyHandler } from "../src/app/v1/api/payment/playstore/verify/route";
 import { GET as refreshCreditsHandler } from "../src/app/v1/api/user/refresh-credits/route";
 import { GET as verifyAuthHandler } from "../src/app/v1/api/auth/verify/route";
+import { POST as chatHandler } from "../src/app/v1/api/chat/route";
+import { POST as ttsHandler } from "../src/app/v1/api/chat/tts/route";
+import { POST as callHandler } from "../src/app/v1/api/chat/call/route";
+import { PUT as updateCharacterHandler } from "../src/app/v1/api/character/[slug]/route";
+import { POST as loginHandler } from "../src/app/v1/api/auth/login/route";
+import { hashPassword } from "../src/helper/bcrypt-helper";
 import { generateToken } from "../src/helper/jwt-helper";
 import { NextRequest } from "next/server";
 
@@ -60,7 +66,7 @@ async function runCreditExpiryTests() {
         user = await User.create({
             username: testUsername,
             email: testEmail,
-            password: "hashedpassword123",
+            password: await hashPassword("TestPass123!"),
             creditBalance: 1.0,
             isEmailVerified: true,
         });
@@ -196,6 +202,126 @@ async function runCreditExpiryTests() {
             throw new Error(`Expected 0 expiring credits post-expiry, got: ${JSON.stringify(postExpiryInfo)}`);
         }
         console.log("✅ [PASS] Post-expiry status shows hasExpiringCredits: false.");
+
+        // --- 7. Lazy Expiry Pre-Checks Across Chat, TTS, Call, Character Update & Login ---
+        console.log("\n--- 7. Expiry Pre-Checks Across Routes Without Prior refresh-credits ---");
+        const setExpiredBalance = async (totalBalance: number, expiredRemaining: number) => {
+            const pastExpiry = new Date(Date.now() - 24 * 60 * 60 * 1000);
+            await User.updateOne(
+                { _id: user._id },
+                {
+                    $set: {
+                        creditBalance: totalBalance,
+                        creditBatches: [
+                            {
+                                credits: expiredRemaining,
+                                remaining: expiredRemaining,
+                                expiresAt: pastExpiry,
+                                createdAt: new Date(Date.now() - 31 * 24 * 60 * 60 * 1000),
+                                paymentId: `expired_${timestamp}`,
+                            },
+                        ],
+                    },
+                }
+            );
+        };
+
+        // 7a. Chat route rejects with 402 and persists expired balance 0
+        await setExpiredBalance(50.0, 50.0);
+        const expiredChatRes = await chatHandler(
+            createMockRequest("http://localhost:3000/v1/api/chat", "POST", { chat: "hi" }, token)
+        );
+        if (expiredChatRes.status !== 402) {
+            throw new Error(`Expected 402 from /chat when only expired credits remain, got ${expiredChatRes.status}`);
+        }
+        const afterChatUser = await User.findById(user._id);
+        if (!afterChatUser || afterChatUser.creditBalance !== 0) {
+            throw new Error(`Expected /chat pre-check to persist balance 0, got ${afterChatUser?.creditBalance}`);
+        }
+        console.log("✅ [PASS] POST /chat expired stale batch upfront and rejected with 402.");
+
+        // 7b. TTS route rejects with 402 and persists expired balance 0
+        const prevGeminiKey = process.env.GEMINI_KEY;
+        if (!process.env.GEMINI_KEY && !process.env.ELEVENLABS_API_KEY) {
+            process.env.GEMINI_KEY = "test-gemini-key";
+        }
+        try {
+            await setExpiredBalance(50.0, 50.0);
+            const expiredTtsRes = await ttsHandler(
+                createMockRequest("http://localhost:3000/v1/api/chat/tts", "POST", { text: "hello" }, token)
+            );
+            if (expiredTtsRes.status !== 402) {
+                throw new Error(`Expected 402 from /chat/tts when only expired credits remain, got ${expiredTtsRes.status}`);
+            }
+            const afterTtsUser = await User.findById(user._id);
+            if (!afterTtsUser || afterTtsUser.creditBalance !== 0) {
+                throw new Error(`Expected /chat/tts pre-check to persist balance 0, got ${afterTtsUser?.creditBalance}`);
+            }
+            console.log("✅ [PASS] POST /chat/tts expired stale batch upfront and rejected with 402.");
+        } finally {
+            if (prevGeminiKey === undefined) delete process.env.GEMINI_KEY;
+            else process.env.GEMINI_KEY = prevGeminiKey;
+        }
+
+        // 7c. Call route rejects with 402 and persists expired balance 0
+        const prevBolnaKey = process.env.BOLNA_API_KEY;
+        const prevBolnaAgent = process.env.BOLNA_AGENT_ID;
+        process.env.BOLNA_API_KEY ||= "test-bolna-key";
+        process.env.BOLNA_AGENT_ID ||= "test-bolna-agent";
+        try {
+            await setExpiredBalance(50.0, 50.0);
+            const expiredCallRes = await callHandler(
+                createMockRequest("http://localhost:3000/v1/api/chat/call", "POST", { phoneNumber: "+919876543210" }, token)
+            );
+            if (expiredCallRes.status !== 402) {
+                throw new Error(`Expected 402 from /chat/call when only expired credits remain, got ${expiredCallRes.status}`);
+            }
+            const afterCallUser = await User.findById(user._id);
+            if (!afterCallUser || afterCallUser.creditBalance !== 0) {
+                throw new Error(`Expected /chat/call pre-check to persist balance 0, got ${afterCallUser?.creditBalance}`);
+            }
+            console.log("✅ [PASS] POST /chat/call expired stale batch upfront and rejected with 402.");
+        } finally {
+            if (prevBolnaKey === undefined) delete process.env.BOLNA_API_KEY;
+            else process.env.BOLNA_API_KEY = prevBolnaKey;
+            if (prevBolnaAgent === undefined) delete process.env.BOLNA_AGENT_ID;
+            else process.env.BOLNA_AGENT_ID = prevBolnaAgent;
+        }
+
+        // 7d. Character update route rejects with 402 and persists expired balance 0
+        await setExpiredBalance(50.0, 50.0);
+        const expiredCharRes = await updateCharacterHandler(
+            createMockRequest("http://localhost:3000/v1/api/character/fakeid", "PUT", { characterName: "Maya" }, token)
+        );
+        if (expiredCharRes.status !== 402) {
+            throw new Error(`Expected 402 from PUT /character/[slug] when only expired credits remain, got ${expiredCharRes.status}`);
+        }
+        const afterCharUser = await User.findById(user._id);
+        if (!afterCharUser || afterCharUser.creditBalance !== 0) {
+            throw new Error(`Expected PUT /character/[slug] pre-check to persist balance 0, got ${afterCharUser?.creditBalance}`);
+        }
+        console.log("✅ [PASS] PUT /character/[slug] expired stale batch upfront and rejected with 402.");
+
+        // 7e. Login returns post-expiry balance (preserves 1.0 free credit) and persists it
+        await setExpiredBalance(51.0, 50.0);
+        const expiredLoginRes = await loginHandler(
+            createMockRequest("http://localhost:3000/v1/api/auth/login", "POST", {
+                identifier: testEmail,
+                password: "TestPass123!",
+            })
+        );
+        if (expiredLoginRes.status !== 200) {
+            throw new Error(`Expected 200 from /auth/login, got ${expiredLoginRes.status}`);
+        }
+        const expiredLoginData = await expiredLoginRes.json();
+        if (expiredLoginData.user.creditBalance !== 1.0) {
+            throw new Error(`Expected /auth/login creditBalance 1.0 after expiry, got ${expiredLoginData.user.creditBalance}`);
+        }
+        const afterLoginUser = await User.findById(user._id);
+        if (!afterLoginUser || afterLoginUser.creditBalance !== 1.0) {
+            throw new Error(`Expected /auth/login to persist balance 1.0, got ${afterLoginUser?.creditBalance}`);
+        }
+        console.log("✅ [PASS] POST /auth/login expired stale batch, preserved 1.0 free credit, and persisted balance.");
 
         // Cleanup
         await User.deleteOne({ _id: user._id });

@@ -3,7 +3,7 @@ import { NextRequest, NextResponse } from "next/server";
 import { verifyToken } from "@/helper/jwt-helper";
 import User, { IUserDocument } from "@/models/User";
 import { withLoggingAndErrorHandling } from "@/decorator/dbDecorator";
-import { getCreditExpiryInfo, checkAndExpireCredits } from "@/helper/credit-helper";
+import { getCreditExpiryInfo, expireCreditsIfNeeded } from "@/helper/credit-helper";
 
 async function verifyHandler(req: NextRequest) {
     const authHeader = req.headers.get("authorization");
@@ -27,10 +27,7 @@ async function verifyHandler(req: NextRequest) {
         return NextResponse.json({ message: "User not found" }, { status: 404 });
     }
 
-    const { hasExpired } = checkAndExpireCredits(user);
-    if (hasExpired) {
-        await user.save();
-    }
+    await expireCreditsIfNeeded(user);
 
     const expiryInfo = getCreditExpiryInfo(user);
 

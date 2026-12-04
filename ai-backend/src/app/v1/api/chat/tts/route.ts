@@ -3,7 +3,7 @@ import getUserGivenAccessToken from "@/helper/userHelper";
 import { withLoggingAndErrorHandling } from "@/decorator/dbDecorator";
 import Payment from "@/models/Payment";
 import { GoogleGenerativeAI } from "@google/generative-ai";
-import { deductCredits } from "@/helper/credit-helper";
+import { deductCredits, expireCreditsIfNeeded } from "@/helper/credit-helper";
 
 const TTS_COST = 4;
 const genAI = new GoogleGenerativeAI(process.env.GEMINI_KEY as string);
@@ -221,6 +221,8 @@ async function ttsHandler(req: NextRequest) {
     if (!user) {
         return NextResponse.json({ message: "Unauthorized" }, { status: 401 });
     }
+
+    await expireCreditsIfNeeded(user);
 
     if (!user.creditBalance || user.creditBalance < TTS_COST) {
         return NextResponse.json(
